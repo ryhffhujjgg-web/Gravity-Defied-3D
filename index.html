@@ -35,7 +35,8 @@ const BIOMES=[
 ];
 const TRACK_BASE=['Лесная тропа','Каменный подъём','Топкое болото','Ржавый цех','Дюны','Ледяной склон'];
 const TRACK_PREFIX=['Разминка','Старая дорога','Крутой маршрут','Дикий участок','Большой перевал','Технический круг','Путь чемпиона','Экстремальный заезд','Последний рубеж'];
-const TRACKS=Array.from({length:50},(_,i)=>({id:i,name:`${TRACK_BASE[i%6]}: ${TRACK_PREFIX[Math.floor(i/6)]||'Финальный этап'} ${Math.floor(i/6)+1}`,biome:i%6,diff:1+Math.floor(i/17),length:125+(i%5)*18,seed:7919+i*97,weather:['Ясно','Дождь','Туман','Ветер','Снег'][i%5]}));
+const TRACK_NAMES=["Intro","Shorty","Slope","Crackle","Knolls","Deep","Cliff","Hole","Original","Savvy","Indoor","Spikeholes","Downhill","Hillclimb","Modesty","Blocks","Bumps","Spikehops","Pillar","Trenches","Floorboards","Tip_top","Dantes_Peak","Abrupt","Undertaker","Liberty","Intense","100%","Training_day","Trial_again"];
+const TRACKS=Array.from({length:50},(_,i)=>({id:i,name:TRACK_NAMES[i%30],biome:i%6,diff:1+Math.floor(i/17),length:125+(i%5)*18,seed:7919+i*97,weather:['Ясно','Дождь','Туман','Ветер','Снег'][i%5]}));
 const BIKES=[{name:'Rookie 125',power:8.5,color:0xe6a12c,price:0,unlock:0,weight:1.05},{name:'Trail 150',power:9.5,color:0xd9443e,price:850,unlock:4,weight:1},{name:'Cross 190',power:10.7,color:0x329bd1,price:1700,unlock:12,weight:.96},{name:'Pro 250',power:12,color:0x39b77a,price:3000,unlock:25,weight:.92},{name:'Factory 300',power:13.5,color:0xd7dce4,price:5000,unlock:40,weight:.88}];
 const MODES=[['career','Карьера','Проходи трассы, открывай новые локации и получай награды.'],['time','На время','Установи личный рекорд и улучши результат на выбранной трассе.'],['freestyle','Фристайл','Зарабатывай очки за прыжки, вращения и чистые приземления.'],['challenge','Испытание','Пройди сложную трассу с ограниченными ошибками.']];
 const DEFAULT={mode:'menu',track:0,bike:0,coins:0,unlocked:1,completed:[],best:{},medals:{},quality:'auto',difficulty:'normal',muted:false,music:false,gear:0,helmet:0,upgrades:{},selectedMode:'career'};
@@ -131,7 +132,6 @@ function buildBike(){
  riderGroup.position.set(-.05,.08,0);
  function BikesColor(){return BIKES[saveData.bike].color;}
 }
-const ORIGINAL_TRACK_NAMES=["Intro","Shorty","Slope","Crackle","Knolls","Deep","Cliff","Hole","Original","Savvy","Indoor","Spikeholes","Downhill","Hillclimb","Modesty","Blocks","Bumps","Spikehops","Pillar","Trenches","Floorboards","Tip_top","Dantes_Peak","Abrupt","Undertaker","Liberty","Intense","100%","Training_day","Trial_again"];
 const TRACK_PROFILES=[
  [7.49,7.4,5.92,3.27,2.97,3.02,2.11,1.35,1.37,0.98,0.85,2.25,2.97,2.94,4.91,7.55,7.46,6.42,5.08],
  [7.6,6.07,6.07,5.63,5.19,4.48,5.52,5.04,2.86,1.09,1.26,4.02,5.38,5.22,6.18,7.55,7.57,7.46,7.35],
