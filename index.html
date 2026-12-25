@@ -8,7 +8,7 @@
 </style>
 </head>
 <body><div id="app">
-<header><div><div class="brand">GRAVITY DEFIED</div><div class="sub">PITBIKE TRIAL • FULL EDITION</div></div><div class="head-actions"><button id="pause">Ⅱ</button><button id="sound">ЗВУК: ВКЛ</button><button id="home">МЕНЮ</button></div></header>
+<header><div><div class="brand">GRAVITY DEFIED</div><div class="sub">PITBIKE TRIAL • V11 • FULL EDITION</div></div><div class="head-actions"><button id="pause">Ⅱ</button><button id="sound">ЗВУК: ВКЛ</button><button id="home">МЕНЮ</button></div></header>
 <section id="hud"><div class="stat"><span>Скорость</span><b id="speed">0 км/ч</b></div><div class="stat"><span>Обороты</span><b id="rpm">1 800</b></div><div class="stat"><span>Время</span><b id="time">00:00</b></div><div class="stat"><span>Трасса</span><b id="tracknum">01/50</b></div><div class="stat"><span>Прогресс</span><b id="progress">0%</b></div><div class="stat"><span>Очки</span><b id="score">0</b></div></section>
 <div id="stage"><canvas id="game"></canvas><div id="screen"><div class="panel" id="menuPanel">
 <div class="kicker">МОТОТРИАЛ • ОДИНОЧНАЯ КАРЬЕРА</div><div class="title">GRAVITY DEFIED<br><span style="color:var(--gold)">PITBIKE</span></div><div class="desc">Покори 50 трасс в шести мирах. Выполняй трюки, собирай медали, проходи испытания и развивай свою технику.</div>
@@ -135,20 +135,20 @@ function terrainHeight(x){
  const t=currentTrack.seed;
  // Tall Gravity Defied-style mountain chain: steep climbs, rounded peaks,
  // deep but rideable valleys and clear gaps between successive ridges.
- let h=.08*Math.sin(x*.11+t*.031)+.045*Math.sin(x*.27+t*.071);
+ let h=.035*Math.sin(x*.10+t*.031)+.022*Math.sin(x*.24+t*.071);
  const count=6;
  for(let i=0;i<count;i++){
   const cx=12+i*(trackLength-24)/(count-1);
-  const width=8.2+(rnd(t+i*29)-.5)*1.0;
-  const amp=4.0+currentTrack.diff*.32+rnd(t+i*47)*.75;
+  const width=7.6+(rnd(t+i*29)-.5)*.45;
+  const amp=5.9+currentTrack.diff*.38+rnd(t+i*47)*.85;
   const q=Math.abs((x-cx)/width);
   if(q<1){
-   const shape=.5+.5*Math.cos(Math.PI*q);
+   const shape=Math.pow(.5+.5*Math.cos(Math.PI*q),.82);
    h+=amp*shape;
   }
  }
- h+=.10*Math.sin(x*.48+t*.13);
- if(currentBiome===BIOMES[2])h+=.06*Math.sin(x*.72);
+ h+=.055*Math.sin(x*.43+t*.13);
+ if(currentBiome===BIOMES[2])h+=.035*Math.sin(x*.68);
  return h;
 }
 function buildWorld(){while(world.children.length)world.remove(world.children[0]);if(weatherGroup){scene.remove(weatherGroup);weatherGroup=null;}currentTrack=TRACKS[saveData.track];currentBiome=BIOMES[currentTrack.biome];trackLength=currentTrack.length;raceWeather=currentTrack.weather;scene.background=new THREE.Color(currentBiome.sky);scene.fog=new THREE.Fog(currentBiome.fog,saveData.quality==='low'?42:28,saveData.quality==='low'?125:105);terrainLine=[];trackObstacles=[];trackRamps=[];trackObjects=[];const shape=new THREE.Shape();shape.moveTo(0,-5);for(let x=0;x<=trackLength;x+=.5){const y=terrainHeight(x);terrainLine.push([x,y]);if(x===0)shape.lineTo(x,y);else shape.lineTo(x,y);}shape.lineTo(trackLength,-5);shape.lineTo(0,-5);const ground=new THREE.Mesh(new THREE.ShapeGeometry(shape,260),material(currentBiome.ground));ground.position.z=-.8;ground.receiveShadow=true;world.add(ground);
@@ -176,17 +176,16 @@ for(let layer=0;layer<2;layer++){
 }
 // layered distant scenery
 for(let i=0;i<95;i++){const x=i*trackLength/90+(rnd(i+currentTrack.seed)-.5)*3,y=terrainHeight(x),z=-5-rnd(i+3)*5;let obj;const b=currentTrack.biome;if(b===0||b===2){obj=new THREE.Group();const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.12,.22,1.9,6),material(0x57402a));trunk.position.y=.95;obj.add(trunk);const crown=new THREE.Mesh(new THREE.ConeGeometry(.9,2.8,7),material(b===2?0x416b53:(i%2?0x28583b:0x397047)));crown.position.y=2.7;obj.add(crown);}else if(b===1||b===4||b===5){obj=new THREE.Mesh(new THREE.ConeGeometry(1.5+rnd(i)*1.4,2.4+rnd(i+2)*3,5),material(currentBiome.accent));}else{obj=new THREE.Group();const block=new THREE.Mesh(new THREE.BoxGeometry(2+rnd(i)*3,1.5+rnd(i)*4,1),material(currentBiome.accent));block.position.y=block.geometry.parameters.height/2;obj.add(block);if(b===3){const pipe=new THREE.Mesh(new THREE.CylinderGeometry(.12,.12,2.8,8),material(0x9a6b40,.4,.6));pipe.rotation.z=Math.PI/2;pipe.position.y=2.2;obj.add(pipe);}}obj.position.set(x,y+.3,z);obj.scale.setScalar(.7+rnd(i+9)*.8);world.add(obj);}
-// near rocks, logs and props
-for(let i=0;i<45;i++){const x=3+i*trackLength/48,y=terrainHeight(x),b=currentTrack.biome;let obj;if(b===3){obj= new THREE.Mesh(new THREE.BoxGeometry(1.3,.7,.8),material(i%2?0x68747d:0x9b6b3f));}else{obj=new THREE.Mesh(new THREE.DodecahedronGeometry(.35+rnd(i)*.45,0),material(b===5?0xdbe5eb:(b===4?0xb58a55:0x6b6d64)));}obj.position.set(x,y+.25,-1.2-rnd(i)*.8);obj.rotation.set(rnd(i)*.5,rnd(i+1),rnd(i+2));world.add(obj);}
+// The riding line is intentionally clear: no logs, crates, rocks, tyres or roadblocks.
 // Large launch ramps placed on the shoulders of the mountain peaks.
  // Their boost is tuned to carry the bike across the valley to the next mountain.
  const mountainCount=6;
  for(let i=0;i<mountainCount-1;i++){
   const cx=12+i*(trackLength-24)/(mountainCount-1);
-  const x=cx+5.25;
+  const x=cx+4.35;
   const y=terrainHeight(x);
-  const len=4.8+(i%2)*.8;
-  const rise=1.35+(i%3)*.22;
+  const len=5.4+(i%2)*.45;
+  const rise=2.25+(i%3)*.28;
   const angle=Math.atan2(rise,len);
   const ramp=new THREE.Mesh(
    new THREE.BoxGeometry(len,.28,2.0),
@@ -197,20 +196,11 @@ for(let i=0;i<45;i++){const x=3+i*trackLength/48,y=terrainHeight(x),b=currentTra
   ramp.castShadow=true;
   ramp.receiveShadow=true;
   world.add(ramp);
-  trackRamps.push({x:x+len*.34,used:false,power:8.7+(i%2)*.45,span:len});
+  trackRamps.push({x:x+len*.34,used:false,power:10.1+(i%2)*.55,span:len});
  }
 // Classic Gravity Defied-style course: natural mountain slopes and launch ramps.
  // No logs, crates, tire stacks or artificial roadblocks: the terrain itself is the challenge.
- // Add a few low rock clusters well off the riding line as scenery only.
- for(let i=0;i<18;i++){
-  const x=8+i*(trackLength-16)/18;
-  const y=terrainHeight(x);
-  const rock=new THREE.Mesh(new THREE.DodecahedronGeometry(.22+rnd(i+currentTrack.seed)*.28,0),
-    material(currentTrack.biome===5?0xc6d2dc:0x626765));
-  rock.position.set(x,y-.05,-1.15-rnd(i+3)*.35);
-  rock.scale.set(1.3,.8,.75);rock.rotation.y=rnd(i+7)*2;
-  world.add(rock);
- }
+ // Keep the entire playable route free of decorative collision-like clutter.
  // Mountain silhouettes in the far background, layered for depth.
  for(let layer=0;layer<2;layer++){
   const ridge=new THREE.Shape();
@@ -226,27 +216,8 @@ for(let i=0;i<45;i++){const x=3+i*trackLength/48,y=terrainHeight(x),b=currentTra
    new THREE.MeshBasicMaterial({color:layer===0?0x66747a:0x46565e,transparent:true,opacity:layer===0?.34:.48,side:THREE.DoubleSide}));
   mountain.position.z=-8-layer*3;world.add(mountain);
  }
-// Jumpable stone shelves and safe interactive track objects (no logs or crates).
-for(let i=0;i<4;i++){
- const x=trackLength*(.18+i*.19), y=terrainHeight(x), h=.28+(i%2)*.12, w=.72+(i%3)*.16;
- const rock=new THREE.Mesh(new THREE.DodecahedronGeometry(w*.48,1),material(currentTrack.biome===5?0xb8c5ce:0x777a76,.94));
- rock.scale.set(1.35,.72,.82);rock.position.set(x,y+h*.32,-.05);rock.castShadow=true;rock.receiveShadow=true;world.add(rock);
- trackObstacles.push({x,w,h,hit:false,kind:'stone'});
-}
-// Collectible trail markers and boost pads give the course interactive objectives.
-for(let i=0;i<5;i++){
- const x=trackLength*(.12+i*.155),y=terrainHeight(x)+1.55;
- const ring=new THREE.Mesh(new THREE.TorusGeometry(.38,.075,8,20),material(0xffc64a,.28,.55));
- ring.position.set(x,y,.28);ring.rotation.y=Math.PI/2;world.add(ring);
- const core=new THREE.Mesh(new THREE.SphereGeometry(.13,10,8),material(0xffed9b,.2,.3));core.position.copy(ring.position);world.add(core);
- trackObjects.push({x,y,mesh:ring,core,kind:'coin',taken:false});
-}
-// Low-profile traction pads are placed on safe run-ins, away from ramp lips.
-for(let i=0;i<3;i++){
- const x=trackLength*(.25+i*.24),y=terrainHeight(x)+.07;
- const pad=new THREE.Mesh(new THREE.BoxGeometry(1.35,.10,.95),material(0x38a7a0,.45,.25));
- pad.position.set(x,y,.18);world.add(pad);trackObjects.push({x,y,mesh:pad,kind:'boost',taken:false});
-}
+// No physical obstacles are placed on the riding line.
+// No collectibles, boost pads or artificial objects interrupt the mountain route.
 // Wet ground glints and snow patches add readable surface variation.
 if(raceWeather==='Дождь'||raceWeather==='Ливень'||currentTrack.biome===2){
  for(let i=0;i<12;i++){const x=6+i*(trackLength-12)/12,y=terrainHeight(x)+.035;const puddle=new THREE.Mesh(new THREE.CircleGeometry(.35+rnd(i+3)*.4,16),new THREE.MeshStandardMaterial({color:0x527f91,roughness:.18,metalness:.25,transparent:true,opacity:.58}));puddle.scale.set(1.8,.34,1);puddle.position.set(x,y,.12);world.add(puddle);}
@@ -374,15 +345,7 @@ function update(dt){
   const ramp=trackRamps.find(r=>!r.used&&physics.x>=r.x-.22&&physics.x<=r.x+.55);
   if(ramp){ramp.used=true;physics.vy=ramp.power;physics.ground=false;physics.av-=.18;airTime=.01;trickState.airStart=physics.angle;playTone(420,.08);toast('ПРЫЖОК С ТРАМПЛИНА!');}
  }
- // Small stone shelves can be cleared with a jump; contact causes a recoverable fall.
- const obstacle=trackObstacles.find(o=>!o.hit&&physics.x+.72>=o.x-o.w*.5&&physics.x-.72<=o.x+o.w*.5);
- if(obstacle){const obstacleTop=terrainHeight(obstacle.x)+obstacle.h;const bikeBottom=physics.y+.12;if(bikeBottom<obstacleTop+.30){obstacle.hit=true;triggerRiderFall('obstacle');return;}else{obstacle.hit=true;score+=45;toast('КАМЕННЫЙ УСТУП ПРЕОДОЛЕН +45');}}
- // Collect rings and ride over boost pads.
- for(const obj of trackObjects){
-  if(obj.taken||Math.abs(physics.x-obj.x)>1.0)continue;
-  if(obj.kind==='coin'&&Math.abs(physics.y-obj.y)<2.1){obj.taken=true;obj.mesh.visible=false;obj.core.visible=false;score+=120;saveData.coins+=8;toast('МОНЕТА +120 очков / 8 монет');}
-  if(obj.kind==='boost'&&physics.ground&&physics.x>obj.x-.6&&physics.x<obj.x+.6){obj.taken=true;physics.vx=Math.min(maxSpeed,physics.vx+2.1);score+=60;toast('УСКОРИТЕЛЬ +60');}
- }
+ // The route contains only natural terrain and the large launch ramps.
  if(physics.x>=trackLength*.52&&checkpointX<trackLength*.5){checkpointX=trackLength*.52;toast('Контрольная точка сохранена');playTone(620,.12);}
  const headY=physics.y+2.55*Math.cos(physics.angle);
  if(physics.y<terrainHeight(physics.x)-.55||Math.abs(physics.angle)>2.65||headY<terrainHeight(physics.x)+.3){triggerRiderFall('balance');return;}
