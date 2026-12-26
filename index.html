@@ -135,14 +135,31 @@ function buildBike(){
  bikeGroup=new THREE.Group();scene.add(bikeGroup);wheels=[];riderRig=null;
  const tireMat=material(0x11151a,.96),rubber=material(0x252a30,.92),rimMat=material(0xc3cbd1,.28,.82),
  frameMat=material(0x27323b,.36,.72),chrome=material(0xaab5bd,.3,.8),bodyMat=material(BIKES[saveData.bike].color,.38,.18);
- // Wheels: layered tyre, rim, hub, spokes and tread blocks.
+ // Shared wheel detail geometry: two draw calls per wheel instead of 36 separate spoke/tread meshes.
+ const spokeVertices=[];
+ for(let n=0;n<12;n++){
+  const a=n*Math.PI/6;
+  spokeVertices.push(Math.cos(a)*.10,Math.sin(a)*.10,0,Math.cos(a)*.33,Math.sin(a)*.33,0);
+ }
+ const spokeGeometry=new THREE.BufferGeometry();
+ spokeGeometry.setAttribute('position',new THREE.Float32BufferAttribute(spokeVertices,3));
+ spokeGeometry.computeBoundingSphere();
+ const spokeMaterial=new THREE.LineBasicMaterial({color:0xc3cbd1});
+ const treadGeometry=new THREE.BoxGeometry(.105,.045,.19),lugTransform=new THREE.Object3D();
  for(const x of [-1.05,1.05]){
   const wheel=new THREE.Group();
   wheel.add(new THREE.Mesh(new THREE.TorusGeometry(.49,.125,12,32),tireMat));
   wheel.add(new THREE.Mesh(new THREE.TorusGeometry(.345,.035,8,28),rimMat));
   const hub=new THREE.Mesh(new THREE.CylinderGeometry(.105,.105,.23,16),chrome);hub.rotation.x=Math.PI/2;wheel.add(hub);
-  for(let n=0;n<12;n++){const a=n*Math.PI/6;addRod(wheel,[Math.cos(a)*.10,Math.sin(a)*.10,0],[Math.cos(a)*.33,Math.sin(a)*.33,0],.012,0xc3cbd1,.8);}
-  for(let n=0;n<24;n++){const a=n*Math.PI/12;const lug=new THREE.Mesh(new THREE.BoxGeometry(.105,.045,.19),rubber);lug.position.set(Math.cos(a)*.59,Math.sin(a)*.59,0);lug.rotation.z=a;wheel.add(lug);}
+  const spokes=new THREE.LineSegments(spokeGeometry,spokeMaterial);spokes.name='wheel-spokes';wheel.add(spokes);
+  const lugs=new THREE.InstancedMesh(treadGeometry,rubber,24);lugs.name='wheel-tread-instanced';
+  for(let n=0;n<24;n++){
+   const a=n*Math.PI/12;
+   lugTransform.position.set(Math.cos(a)*.59,Math.sin(a)*.59,0);
+   lugTransform.rotation.set(0,0,a);lugTransform.scale.set(1,1,1);lugTransform.updateMatrix();
+   lugs.setMatrixAt(n,lugTransform.matrix);
+  }
+  lugs.instanceMatrix.needsUpdate=true;wheel.add(lugs);
   wheel.position.set(x,0,0);bikeGroup.add(wheel);wheels.push(wheel);
  }
  // Steel frame, swingarm and reinforced subframe.
@@ -493,6 +510,8 @@ window.__gdDiagnostics={
  trackLength:()=>trackLength,
  trackIndex:()=>saveData.track,
  trackCount:()=>TRACKS.length,
+ bikeTreadInstanceCount:()=>{let count=0;bikeGroup?.traverse(o=>{if(o.isInstancedMesh&&o.name==='wheel-tread-instanced')count+=o.count;});return count;},
+ wheelSpokeBatchCount:()=>{let count=0;bikeGroup?.traverse(o=>{if(o.isLineSegments&&o.name==='wheel-spokes')count++;});return count;},
  physicsStep:PHYSICS_STEP,
  physicsAccumulator:()=>physicsAccumulator,
  gpuMemory:()=>renderer?{geometries:renderer.info.memory.geometries,textures:renderer.info.memory.textures}:null,
