@@ -77,7 +77,7 @@ function toast(s){const el=$('toast');el.textContent=s;el.classList.add('show');
 function material(color,rough=.8,metal=0){return new THREE.MeshStandardMaterial({color,roughness:rough,metalness:metal});}
 function addBox(parent,w,h,d,color,x,y,z,metal=0){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),material(color,.58,metal));m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;parent.add(m);return m;}
 function addRod(parent,a,b,r,color,metal=.35){const va=new THREE.Vector3(...a),vb=new THREE.Vector3(...b),dir=vb.clone().sub(va);const m=new THREE.Mesh(new THREE.CylinderGeometry(r,r,dir.length(),8),material(color,.42,metal));m.position.copy(va.add(vb).multiplyScalar(.5));m.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),dir.normalize());m.castShadow=true;parent.add(m);return m;}
-function init(){renderer=new THREE.WebGLRenderer({canvas,antialias:saveData.quality==='high',powerPreference:'high-performance'});renderer.setPixelRatio(Math.min(devicePixelRatio||1,saveData.quality==='high'?1.5:saveData.quality==='low'?.85:1.15));renderer.setSize(canvas.clientWidth,canvas.clientHeight,false);renderer.shadowMap.enabled=saveData.quality!=='low';renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();toast('Графика перезапускается — обнови страницу');});scene=new THREE.Scene();camera=new THREE.PerspectiveCamera(42,1,.1,500);camera.position.set(0,7,23);scene.add(new THREE.HemisphereLight(0xdceeff,0x51402c,1.9));sunLight=new THREE.DirectionalLight(0xffedcf,2.1);sunLight.position.set(-7,13,9);sunLight.castShadow=true;sunLight.shadow.mapSize.set(1024,1024);scene.add(sunLight);world=new THREE.Group();scene.add(world);buildBike();resize();window.addEventListener('resize',resize);}
+const CAMERA_VIEW_HEIGHT=17;function init(){renderer=new THREE.WebGLRenderer({canvas,antialias:saveData.quality==='high',powerPreference:'high-performance'});renderer.setPixelRatio(Math.min(devicePixelRatio||1,saveData.quality==='high'?1.25:saveData.quality==='low'?.75:1));renderer.setSize(canvas.clientWidth,canvas.clientHeight,false);renderer.shadowMap.enabled=saveData.quality!=='low';renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();toast('Графика перезапускается — обнови страницу');});scene=new THREE.Scene();camera=new THREE.OrthographicCamera(-CAMERA_VIEW_HEIGHT/2,CAMERA_VIEW_HEIGHT/2,CAMERA_VIEW_HEIGHT/2,-CAMERA_VIEW_HEIGHT/2,.1,500);camera.position.set(0,7,23);scene.add(new THREE.HemisphereLight(0xdceeff,0x51402c,1.9));sunLight=new THREE.DirectionalLight(0xffedcf,2.1);sunLight.position.set(-7,13,9);sunLight.castShadow=saveData.quality!=='low';const shadowSize=saveData.quality==='high'?1024:512;sunLight.shadow.mapSize.set(shadowSize,shadowSize);scene.add(sunLight);world=new THREE.Group();scene.add(world);buildBike();resize();window.addEventListener('resize',resize);}
 function buildBike(){
  bikeGroup=new THREE.Group();scene.add(bikeGroup);wheels=[];riderRig=null;
  const tireMat=material(0x11151a,.96),rubber=material(0x252a30,.92),rimMat=material(0xc3cbd1,.28,.82),
@@ -240,7 +240,7 @@ for(let x=12;x<trackLength-8;x+=trackLength/4){const y=terrainHeight(x);addBox(w
 // weather particles, deliberately capped for phones
 weatherGroup=new THREE.Group();scene.add(weatherGroup);const count=saveData.quality==='low'?0:saveData.quality==='high'?260:120;const geo=new THREE.BufferGeometry(),arr=new Float32Array(count*3);for(let i=0;i<count;i++){arr[i*3]=(rnd(i+13)-.5)*35;arr[i*3+1]=rnd(i+77)*18;arr[i*3+2]=2+rnd(i+91)*4;}geo.setAttribute('position',new THREE.BufferAttribute(arr,3));const col=currentTrack.biome===5?0xe7f4ff:(raceWeather==='Дождь'||raceWeather==='Ливень'?0x9fc8e2:0xb5d6e8);const points=new THREE.Points(geo,new THREE.PointsMaterial({color:col,size:currentTrack.biome===5?.08:.045,transparent:true,opacity:.65}));weatherGroup.add(points);weatherGroup.userData={points,count,kind:currentTrack.biome===5?'snow':(raceWeather==='Дождь'||raceWeather==='Ливень')?'rain':(raceWeather==='Ветер'?'wind':'dust')};
 }
-function resize(){if(!renderer)return;const w=Math.max(1,canvas.clientWidth),h=Math.max(1,canvas.clientHeight);renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();}
+function resize(){if(!renderer)return;const w=Math.max(1,canvas.clientWidth),h=Math.max(1,canvas.clientHeight),aspect=w/h;renderer.setSize(w,h,false);camera.left=-CAMERA_VIEW_HEIGHT*aspect/2;camera.right=CAMERA_VIEW_HEIGHT*aspect/2;camera.top=CAMERA_VIEW_HEIGHT/2;camera.bottom=-CAMERA_VIEW_HEIGHT/2;camera.updateProjectionMatrix();}
 function setBikeColor(){if(bikeGroup){scene.remove(bikeGroup);buildBike();}}
 function resetRace(){
  crashState=null;trackRamps.forEach(r=>r.used=false);trackObstacles.forEach(o=>o.hit=false);
@@ -427,6 +427,9 @@ window.__gdDiagnostics={
  trackLength:()=>trackLength,
  trackIndex:()=>saveData.track,
  trackCount:()=>TRACKS.length,
+ cameraType:()=>camera?.isOrthographicCamera?'orthographic':'perspective',
+ cameraViewHeight:CAMERA_VIEW_HEIGHT,
+ pixelRatio:()=>renderer?.getPixelRatio(),
  scaleY:LEVEL_Y_SCALE,
  wheelRadius:.615,
  speed:()=>physics.vx,
