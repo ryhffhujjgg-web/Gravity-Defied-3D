@@ -71,6 +71,11 @@ try {
   await page.locator('[data-quality="low"]').click();
   assert.equal(await page.locator('[data-quality="low"]').evaluate(el => el.classList.contains("active")), true,
     "quality selector must respond");
+  assert.equal(await page.evaluate(() => window.__gdDiagnostics?.sunShadowEnabled()), false, "low quality must disable sun shadows");
+  await page.locator('[data-quality="medium"]').click();
+  assert.equal(await page.evaluate(() => window.__gdDiagnostics?.sunShadowEnabled()), true, "medium quality must restore sun shadows");
+  assert.equal(await page.evaluate(() => window.__gdDiagnostics?.pixelRatio()), await page.evaluate(() => Math.min(window.devicePixelRatio || 1, 1)), "medium quality must use its consistent render scale");
+  await page.locator('[data-quality="low"]').click();
   await page.locator('[data-difficulty="easy"]').click();
   assert.equal(await page.locator('[data-difficulty="easy"]').evaluate(el => el.classList.contains("active")), true,
     "difficulty selector must respond");
@@ -116,6 +121,7 @@ try {
   assert.equal(await page.evaluate(() => window.__gdDiagnostics?.instancedTreeCount()), 190, "forest trees must render in two instanced batches");
   assert.equal(await page.evaluate(() => window.__gdDiagnostics?.mountainLayerCount()), 2, "reference scene must have exactly two distant mountain layers");
   assert.equal(await page.evaluate(() => window.__gdDiagnostics?.terrainHasTexture()), true, "reference terrain must use its procedural dirt texture");
+  assert.equal(await page.evaluate(() => window.__gdDiagnostics?.skyHasTexture()), true, "reference scene must render a textured sky background");
   assert.equal(await page.evaluate(() => window.__gdDiagnostics?.terrainTextureRepeat()), 0.5, "terrain texture must tile over the course instead of stretching across the full level");
   await page.waitForTimeout(120);
   const gpuMemory = await page.evaluate(() => window.__gdDiagnostics?.gpuMemory());
