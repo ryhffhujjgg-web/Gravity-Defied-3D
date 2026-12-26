@@ -32,10 +32,10 @@ class GravityDefiedPhysics{
   this.field31=0;this.field37=32768;this.field39=0;this.field35=false;this.field36=false;this.field68=false;this.index01=0;this.index10=1;this.crashed=false;
   const specs=[[360448,0,0,1,0],[98304,229376,0,0,0],[360448,-229376,0,0,21626],[229376,131072,196608,1,0],[229376,-131072,196608,1,0],[294912,0,327680,2,0]];
   this.nodes=specs.map(([m,dx,dy,type,radius])=>{const mass=Number(((281474976710656n/BigInt(m))>>16n)*BigInt(this.field14)>>16n);const xx=f16(x)+dx,yy=f16(y)+dy;return{type,radius:[114688,65536,32768][type],mass,initialRadius:radius,states:Array.from({length:6},()=>this._state(xx,yy))};});
-  const ys=[229376,229376,236293,236293,262144,219814,219814,185363,185363,327680];
+  const ys=[229376,229376,219814,219814,236293,236293,262144,185363,185363,327680];
   this.links=LINK_PAIRS.map(([a,b],i)=>({a,b,x:this.motoParam10,y:ys[i],angle:this.field16}));
-  this.links[5].angle=mul(this.field16,45875);
-  this.links[5].x=this.links[6].x=mul(6553,this.motoParam10);
+  this.links[3].angle=mul(this.field16,45875);
+  this.links[2].x=this.links[3].x=mul(6553,this.motoParam10);
   this.links[7].x=this.links[8].x=this.links[9].x=mul(72089,this.motoParam10);
   this.angle=0;this.speed=0;return this.snapshot();
  }
@@ -53,7 +53,8 @@ class GravityDefiedPhysics{
  }
  _method40(slot){
   for(let i=0;i<6;i++){const s=this.nodes[i].states[slot];s.field385=0;s.field386=-div(this.field8,this.nodes[i].mass);s.field387=0;}
-  if(!this.field35)for(const link of this.links)this._method42(link,slot);
+  if(!this.field35)for(let i=0;i<4;i++)this._method42(this.links[i],slot);
+  for(let i=4;i<10;i++)this._method42(this.links[i],slot);
   const rear=this.nodes[2].states[slot];this.field31=mul(this.field31,ONE-this.field19);rear.field387=this.field31;
   rear.field384=clamp(rear.field384,-this.motoParam3,this.motoParam3);
   let sx=0,sy=0;for(let i=0;i<6;i++){sx+=this.nodes[i].states[slot].field382;sy+=this.nodes[i].states[slot].field383;}
