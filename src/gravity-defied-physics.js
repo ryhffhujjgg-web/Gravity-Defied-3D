@@ -144,11 +144,14 @@ class GravityDefiedPhysics{
    const inner=mul((radius-19660)>>1,(radius-19660)>>1);
    const distSq=mul(f16(dist),f16(dist));
    const inward=mul(nx,s.field382)+mul(ny,s.field383)<0;
-   if(distSq<outer&&inward){
-    if(distSq<inner){if(i===5)this.field36=true;else this.crashed=true;continue;}
-    this._collisionResponse(i,s,nx,ny);s.grounded=true;
-    if(this.onContact)this.onContact({node:i,x:real(s.x),y:height,normal:{x:real(nx),y:real(ny)}});
-    if(i===5)this.field36=true;
+   if(distSq<outer){
+    s.grounded=true;
+    if(inward){
+     if(distSq<inner){if(i===5)this.field36=true;else this.crashed=true;continue;}
+     this._collisionResponse(i,s,nx,ny);
+     if(this.onContact)this.onContact({node:i,x:real(s.x),y:height,normal:{x:real(nx),y:real(ny)}});
+     if(i===5)this.field36=true;
+    }
    }else s.grounded=false;
   }
  }
