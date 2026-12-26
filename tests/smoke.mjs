@@ -116,7 +116,15 @@ try {
   await page.waitForTimeout(700);
   await gas.dispatchEvent("pointerup", { pointerId: 1, pointerType: "touch", isPrimary: true, button: 0 });
   const speed = await page.locator("#speed").textContent();
-  assert.match(speed, /[1-9]\d* км\/ч/, "gas must increase bike speed");
+  const physicsState = await page.evaluate(() => ({
+    speed: window.__gdDiagnostics?.speed(),
+    angle: window.__gdDiagnostics?.angle(),
+    grounded: window.__gdDiagnostics?.grounded(),
+    crashed: window.__gdDiagnostics?.crashed(),
+    x: window.__gdDiagnostics?.playerX(),
+    y: window.__gdDiagnostics?.playerY()
+  }));
+  assert.match(speed, /[1-9]\d* км\/ч/, "gas must increase bike speed; HUD=" + speed + "; physics=" + JSON.stringify(physicsState));
 
   assert.deepEqual(errors, [], "browser must have no runtime, console or network errors");
   console.log("SMOKE TEST PASSED: Three.js loaded, menus/settings work, race starts on the terrain, gas changes speed.");
