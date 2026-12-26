@@ -298,7 +298,7 @@ function update(dt){
   if(!wasGround&&airTime>.22){
    const landing=Math.abs(physics.angle-slope),airPoints=Math.floor(airTime*35);
    if(landing<.38){score+=airPoints+trickState.points;toast((trickState.labels.length?trickState.labels.join(' + ')+' • ':'')+'МЯГКОЕ ПРИЗЕМЛЕНИЕ +'+(airPoints+trickState.points));}
-   else{physics.vx*=.78;score+=Math.floor(airTime*18);toast('Жёсткое приземление');}
+   else{score+=Math.floor(airTime*18);toast('Жёсткое приземление');}
    trickState={airStart:physics.angle,rotation:0,flips:0,air:0,wheelie:0,points:0,labels:[]};
   }
   airTime=0;
@@ -322,9 +322,6 @@ function update(dt){
  }
  // The route contains only natural terrain and the large launch ramps.
  if(physics.x>=trackLength*.52&&checkpointX<trackLength*.5){checkpointX=trackLength*.52;toast('Контрольная точка сохранена');playTone(620,.12);}
- // A sharp crest is a take-off edge, not an automatic crash. Check chassis penetration against both wheel zones.
- const lowestWheelGround=Math.min(frontGround,rearGround);
- if(physics.y-.42<lowestWheelGround-.95||Math.abs(physics.angle)>2.9){triggerRiderFall('balance');return;}
  if(physics.x>=trackLength-3){finish(true);return;}
  bikeGroup.position.set(physics.x,physics.y,0);bikeGroup.rotation.z=physics.angle;
  riderGroup.rotation.z=(input.gas?-.13:0)+(input.brake?.16:0)+(physics.ground?Math.sin(elapsed*8)*.018:Math.sin(elapsed*5)*.045);
