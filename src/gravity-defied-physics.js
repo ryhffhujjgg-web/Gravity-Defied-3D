@@ -109,11 +109,46 @@ class GravityDefiedPhysics{
   this._method44(b,a,2);this._method44(b,b,3);
   for(const i of [1,2]){const s=this.nodes[i].states[a],d=this.nodes[i].states[b];d.angle=s.angle+mul(time,s.field384);d.field384=s.field384+mul(time,mul(this.nodes[i].initialRadius,s.field387));}
  }
+ _collisionResponse(index,s,nx,ny){
+  s.x+=mul(nx,3276);s.y+=mul(ny,3276);
+  const length=maxAbs(nx,ny)||ONE;nx=div(nx,length);ny=div(ny,length);
+  let f9=this.field9,f10=this.field10,f11=this.field11,p1=this.motoParam1,p2=this.motoParam2;
+  if(this.input.brake&&(index===1||index===2)&&s.field384<6553){
+   f9-=this.motoParam7;f10=13107;f11=39321;p1=26214-this.motoParam7;p2=26214-this.motoParam7;
+  }
+  const vx=s.field382,vy=s.field383;
+  const normalSpeed=-(mul(vx,nx)+mul(vy,ny));
+  const tangentSpeed=-(mul(vx,-ny)+mul(vy,nx));
+  const angular=mul(f9,s.field384)-mul(f10,div(tangentSpeed,this.nodes[index].radius));
+  const tangent=mul(p1,tangentSpeed)-mul(f11,mul(s.field384,this.nodes[index].radius));
+  const normal= -mul(p2,normalSpeed);
+  s.field384=angular;
+  s.field382=mul(-tangent,-ny)+mul(-normal,nx);
+  s.field383=mul(-tangent,nx)+mul(-normal,ny);
+ }
  _terrain(slot){
-  // Height-only bridge until LevelLoader::method_101 and method_47 are ported.
-  for(let i=0;i<6;i++){if(i===3||i===4)continue;const s=this.nodes[i].states[slot],h=this.terrainHeight(real(s.x),i);if(!Number.isFinite(h))continue;
-   const gy=f16(h);if(s.y<gy){const impact=s.field383;s.y=gy;if(s.field383<0)s.field383=0;s.grounded=true;
-    if(this.onContact)this.onContact({node:i,impact:real(impact),x:real(s.x),y:h});if(i===5)this.field36=true;
+  // The original LevelLoader tests each circle against nearby track segments.
+  // This adapter accepts either a height number or {height,slope}; exact
+  // segment range selection is supplied by the game's terrain sampler.
+  for(let i=0;i<6;i++){
+   if(i===3||i===4)continue;
+   const s=this.nodes[i].states[slot],sample=this.terrainHeight(real(s.x),i);
+   if(sample==null)continue;
+   const height=typeof sample==='number'?sample:sample.height;
+   const slope=typeof sample==='number'?0:(sample.slope||0);
+   if(!Number.isFinite(height))continue;
+   const nx=f16(-slope/Math.sqrt(1+slope*slope)),ny=f16(1/Math.sqrt(1+slope*slope));
+   const gap=real(s.y)-height,dist=gap/Math.sqrt(1+slope*slope);
+   const radius=this.nodes[i].radius;
+   const outer=mul((radius+19660)>>1,(radius+19660)>>1);
+   const inner=mul((radius-19660)>>1,(radius-19660)>>1);
+   const distSq=mul(f16(dist),f16(dist));
+   const inward=mul(nx,s.field382)+mul(ny,s.field383)<0;
+   if(distSq<outer&&inward){
+    if(distSq<inner){if(i===5)this.field36=true;else this.crashed=true;continue;}
+    this._collisionResponse(i,s,nx,ny);s.grounded=true;
+    if(this.onContact)this.onContact({node:i,x:real(s.x),y:height,normal:{x:real(nx),y:real(ny)}});
+    if(i===5)this.field36=true;
    }else s.grounded=false;
   }
  }
