@@ -10,12 +10,12 @@
 </style>
 </head>
 <body><div id="app">
-<header><div><div class="brand">GRAVITY DEFIED</div><div class="sub">PITBIKE TRIAL • V13 • CLASSIC TRACK PHYSICS</div></div><div class="head-actions"><button id="pause">Ⅱ</button><button id="sound">ЗВУК: ВКЛ</button><button id="home">МЕНЮ</button></div></header>
-<section id="hud"><div class="stat"><span>Скорость</span><b id="speed">0 км/ч</b></div><div class="stat"><span>Обороты</span><b id="rpm">1 800</b></div><div class="stat"><span>Время</span><b id="time">00:00</b></div><div class="stat"><span>Трасса</span><b id="tracknum">01/30</b></div><div class="stat"><span>Прогресс</span><b id="progress">0%</b></div><div class="stat"><span>Очки</span><b id="score">0</b></div></section>
+<header><div><div class="brand">GRAVITY DEFIED</div><div class="sub">PITBIKE TRIAL • VISUAL REBORN • INTRO</div></div><div class="head-actions"><button id="pause">Ⅱ</button><button id="sound">ЗВУК: ВКЛ</button><button id="home">МЕНЮ</button></div></header>
+<section id="hud"><div class="stat"><span>Скорость</span><b id="speed">0 км/ч</b></div><div class="stat"><span>Обороты</span><b id="rpm">1 800</b></div><div class="stat"><span>Время</span><b id="time">00:00</b></div><div class="stat"><span>Трасса</span><b id="tracknum">01/01</b></div><div class="stat"><span>Прогресс</span><b id="progress">0%</b></div><div class="stat"><span>Очки</span><b id="score">0</b></div></section>
 <div id="stage"><canvas id="game"></canvas><div id="screen"><div class="panel" id="menuPanel">
 <div class="kicker">МОТОТРИАЛ • ОДИНОЧНАЯ КАРЬЕРА</div><div class="title">GRAVITY DEFIED<br><span style="color:var(--gold)">PITBIKE</span></div><div class="desc">Эталонный уровень Gravity Defied. Оттачиваем трассу, физику и графику перед созданием остальных уровней.</div>
 <div class="tabs"><button class="active" data-tab="career">Карьера</button><button data-tab="modes">Режимы</button><button data-tab="garage">Гараж</button><button data-tab="tuning">Улучшения</button><button data-tab="gear">Экипировка</button><button data-tab="settings">Настройки</button></div>
-<div id="tab-career"><div class="row"><span class="pill" id="careerInfo">Открыта трасса 1 из 30</span><span class="pill" id="wallet">0 монет</span></div><div class="choices" id="biomeFilters"></div><div class="cards" id="trackCards"></div><div class="row"><span class="pill" id="trackInfo">Трасса 01 • Лес</span><button class="primary" id="start">НАЧАТЬ ЗАЕЗД</button></div></div>
+<div id="tab-career"><div class="row"><span class="pill" id="careerInfo">Эталонная трасса • Intro</span><span class="pill" id="wallet">0 монет</span></div><div class="choices" id="biomeFilters"></div><div class="cards" id="trackCards"></div><div class="row"><span class="pill" id="trackInfo">Трасса 01 • Лес</span><button class="primary" id="start">НАЧАТЬ ЗАЕЗД</button></div></div>
 <div id="tab-modes" class="hidden"><div class="cards" id="modeCards"></div><div class="desc" id="modeInfo">Выбери режим.</div><div class="row"><span class="pill" id="modeTag">КАРЬЕРА</span><button class="primary" id="startMode">НАЧАТЬ РЕЖИМ</button></div></div>
 <div id="tab-garage" class="hidden"><div class="desc">Пять питбайков с разными характеристиками. Новые модели открываются за прохождение карьеры и достижения.</div><div class="cards" id="bikeCards"></div><div class="row"><span class="pill" id="bikeInfo">Выбран базовый мотоцикл</span><button class="gold" id="backCareer">К КАРЬЕРЕ</button></div></div>
 <div id="tab-tuning" class="hidden"><div class="desc">Покупай улучшения за заработанные монеты. Уровни сохраняются отдельно для выбранного мотоцикла.</div><div id="upgradeCards" class="cards"></div><div class="row"><span class="pill" id="tuneWallet">0 монет</span><button id="tuneReset">СБРОСИТЬ УЛУЧШЕНИЯ</button></div></div>
@@ -157,7 +157,7 @@ function createSkyTexture(biomeIndex){
  texture.generateMipmaps=true;texture.minFilter=THREE.LinearMipmapLinearFilter;texture.magFilter=THREE.LinearFilter;
  texture.needsUpdate=true;return texture;
 }
-const CAMERA_VIEW_HEIGHT=17;function init(){renderer=new THREE.WebGLRenderer({canvas,antialias:saveData.quality==='high',powerPreference:'high-performance'});renderer.setPixelRatio(getRenderPixelRatio());renderer.setSize(canvas.clientWidth,canvas.clientHeight,false);renderer.shadowMap.enabled=saveData.quality!=='low';renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();toast('Графика перезапускается — обнови страницу');});scene=new THREE.Scene();camera=new THREE.OrthographicCamera(-CAMERA_VIEW_HEIGHT/2,CAMERA_VIEW_HEIGHT/2,CAMERA_VIEW_HEIGHT/2,-CAMERA_VIEW_HEIGHT/2,.1,500);camera.position.set(0,7,23);scene.add(new THREE.HemisphereLight(0xdceeff,0x51402c,1.9));sunLight=new THREE.DirectionalLight(0xffedcf,2.1);sunLight.position.set(-7,13,9);sunLight.castShadow=saveData.quality!=='low';const shadowSize=saveData.quality==='high'?1024:512;sunLight.shadow.mapSize.set(shadowSize,shadowSize);scene.add(sunLight);world=new THREE.Group();scene.add(world);buildBike();resize();window.addEventListener('resize',resize);}
+const CAMERA_VIEW_HEIGHT=10.5;function init(){renderer=new THREE.WebGLRenderer({canvas,antialias:saveData.quality==='high',powerPreference:'high-performance'});renderer.setPixelRatio(getRenderPixelRatio());renderer.setSize(canvas.clientWidth,canvas.clientHeight,false);renderer.shadowMap.enabled=saveData.quality!=='low';renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();toast('Графика перезапускается — обнови страницу');});scene=new THREE.Scene();camera=new THREE.OrthographicCamera(-CAMERA_VIEW_HEIGHT/2,CAMERA_VIEW_HEIGHT/2,CAMERA_VIEW_HEIGHT/2,-CAMERA_VIEW_HEIGHT/2,.1,500);camera.position.set(0,7,23);scene.add(new THREE.HemisphereLight(0xdceeff,0x51402c,1.9));sunLight=new THREE.DirectionalLight(0xffedcf,2.1);sunLight.position.set(-7,13,9);sunLight.castShadow=saveData.quality!=='low';const shadowSize=saveData.quality==='high'?1024:512;sunLight.shadow.mapSize.set(shadowSize,shadowSize);scene.add(sunLight);world=new THREE.Group();scene.add(world);buildBike();resize();window.addEventListener('resize',resize);}
 function buildBike(){
  bikeGroup=new THREE.Group();scene.add(bikeGroup);wheels=[];riderRig=null;
  const tireMat=material(0x11151a,.96),rubber=material(0x252a30,.92),rimMat=material(0xc3cbd1,.28,.82),
@@ -271,11 +271,11 @@ function bikeRideHeight(x){
  return (front+rear)*.5+.615*Math.cos(slope)+.02;
 }
 
-function buildWorld(){while(world.children.length){const child=world.children[0];world.remove(child);disposeObjectTree(child);}if(weatherGroup){scene.remove(weatherGroup);disposeObjectTree(weatherGroup);weatherGroup=null;}currentTrack=TRACKS[saveData.track];currentBiome=BIOMES[currentTrack.biome];trackLength=currentTrack.length;raceWeather=currentTrack.weather;scene.background=new THREE.Color(currentBiome.sky);const skyTexture=createSkyTexture(currentTrack.biome),sky=new THREE.Mesh(new THREE.PlaneGeometry(trackLength+50,30),new THREE.MeshBasicMaterial({map:skyTexture,side:THREE.DoubleSide,depthWrite:false,toneMapped:false}));sky.name='reference-sky-background';sky.position.set(trackLength/2,5,-25);sky.renderOrder=-20;world.add(sky);scene.fog=new THREE.Fog(currentBiome.fog,saveData.quality==='low'?42:28,saveData.quality==='low'?125:105);terrainLine=[];trackObstacles=[];trackRamps=[];trackObjects=[];const level=ORIGINAL_LEVELS[currentTrack.id],rawEnd=level.startX+trackLength/LEVEL_X_SCALE,shape=new THREE.Shape();let profile=level.points.filter(p=>p[0]>=level.startX-2&&p[0]<=rawEnd);if(profile.length<2)profile=level.points.slice();const exact=profile.map(p=>levelWorldPoint(level,p));if(!exact.length||exact[0][0]>.001)exact.unshift([0,terrainHeight(0)]);const finishY=terrainHeight(trackLength);if(exact[exact.length-1][0]<trackLength-.001)exact.push([trackLength,finishY]);terrainLine=exact;
+function buildWorld(){while(world.children.length){const child=world.children[0];world.remove(child);disposeObjectTree(child);}if(weatherGroup){scene.remove(weatherGroup);disposeObjectTree(weatherGroup);weatherGroup=null;}currentTrack=TRACKS[saveData.track];currentBiome=BIOMES[currentTrack.biome];trackLength=currentTrack.length;raceWeather=currentTrack.weather;scene.background=new THREE.Color(currentBiome.sky);const skyTexture=createSkyTexture(currentTrack.biome),sky=new THREE.Mesh(new THREE.PlaneGeometry(trackLength+50,30),new THREE.MeshBasicMaterial({map:skyTexture,side:THREE.DoubleSide,depthWrite:false,toneMapped:false}));sky.name='reference-sky-background';sky.position.set(trackLength/2,5,-25);sky.renderOrder=-20;world.add(sky);scene.fog=new THREE.Fog(currentBiome.fog,saveData.quality==='low'?24:18,saveData.quality==='low'?92:78);terrainLine=[];trackObstacles=[];trackRamps=[];trackObjects=[];const level=ORIGINAL_LEVELS[currentTrack.id],rawEnd=level.startX+trackLength/LEVEL_X_SCALE,shape=new THREE.Shape();let profile=level.points.filter(p=>p[0]>=level.startX-2&&p[0]<=rawEnd);if(profile.length<2)profile=level.points.slice();const exact=profile.map(p=>levelWorldPoint(level,p));if(!exact.length||exact[0][0]>.001)exact.unshift([0,terrainHeight(0)]);const finishY=terrainHeight(trackLength);if(exact[exact.length-1][0]<trackLength-.001)exact.push([trackLength,finishY]);terrainLine=exact;
 // Build a real dirt body directly under the original level contour.
 // Its thickness is limited and follows every slope, crest, dip and jump face.
 const terrainShape=new THREE.Shape();
-const soilDepth=.82;
+const soilDepth=2.35;
 terrainShape.moveTo(terrainLine[0][0],terrainLine[0][1]);
 for(let i=1;i<terrainLine.length;i++)terrainShape.lineTo(terrainLine[i][0],terrainLine[i][1]);
 for(let i=terrainLine.length-1;i>=0;i--)terrainShape.lineTo(terrainLine[i][0],terrainLine[i][1]-soilDepth);
@@ -284,6 +284,23 @@ const dirtTexture=createGroundTexture(currentTrack.biome);
 const dirt=new THREE.Mesh(new THREE.ShapeGeometry(terrainShape,2),
  new THREE.MeshStandardMaterial({color:0xffffff,map:dirtTexture,roughness:.98,metalness:0,side:THREE.DoubleSide}));
 dirt.name='reference-terrain-surface';dirt.position.z=.05;dirt.receiveShadow=true;world.add(dirt);
+// Layered exposed soil strata give the original contour a visible, dimensional cliff face.
+for(const [drop,color,opacity] of [[.62,0x4c3828,.88],[1.22,0x352a23,.82],[1.86,0x241f1b,.76]]){
+ const layerPts=terrainLine.map(p=>new THREE.Vector3(p[0],p[1]-drop,.16));
+ const layerLine=new THREE.Line(new THREE.BufferGeometry().setFromPoints(layerPts),
+  new THREE.LineBasicMaterial({color,transparent:true,opacity}));
+ layerLine.name='terrain-strata';world.add(layerLine);
+}
+// Small embedded stones sit below the riding edge, never on the collision contour.
+const stoneGeo=new THREE.DodecahedronGeometry(.22,0),stoneMat=new THREE.MeshStandardMaterial({color:0x65594b,roughness:1});
+for(let i=0;i<Math.min(110,Math.floor(trackLength*1.35));i++){
+ const x=2+rnd(i+currentTrack.seed*2)*(trackLength-4),y=terrainHeight(x)-.38-rnd(i+91)*1.5;
+ const stone=new THREE.Mesh(stoneGeo,stoneMat);
+ const scale=.35+rnd(i+171)*1.35;
+ stone.position.set(x,y,.28);stone.scale.set(scale,scale*.55,.45+scale*.25);
+ stone.rotation.z=rnd(i+241)*Math.PI;stone.castShadow=saveData.quality==='high';stone.receiveShadow=true;
+ stone.name='terrain-rock-detail';world.add(stone);
+}
 // A narrow light edge makes the actual riding contour readable without replacing its shape.
 const pts=terrainLine.map(p=>new THREE.Vector3(p[0],p[1]+.025,.22));
 world.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts),
@@ -322,17 +339,17 @@ if(b===0||b===2){
  // Mountain silhouettes in the far background, layered for depth.
  for(let layer=0;layer<2;layer++){
   const ridge=new THREE.Shape();
-  const base=-1.2-layer*1.1;
+  const base=-1.0-layer*1.55;
   ridge.moveTo(0,base-1);
   for(let i=0;i<=24;i++){
    const x=trackLength*i/24;
-   const peak=base+1.1+rnd(currentTrack.seed+layer*101+i*7)*(2.2+layer*.8);
+   const peak=base+2.0+rnd(currentTrack.seed+layer*101+i*7)*(3.6+layer*1.25);
    ridge.lineTo(x,peak);
   }
   ridge.lineTo(trackLength,base-1);ridge.lineTo(0,base-1);
   const mountain=new THREE.Mesh(new THREE.ShapeGeometry(ridge,48),
-   new THREE.MeshStandardMaterial({color:layer===0?0x71818a:0x52616b,roughness:1,side:THREE.DoubleSide}));
-  mountain.position.z=-8-layer*3;world.add(mountain);
+   new THREE.MeshStandardMaterial({color:layer===0?0x8397a0:0x455b68,roughness:1,side:THREE.DoubleSide}));
+  mountain.position.z=-8-layer*3;mountain.receiveShadow=true;world.add(mountain);
  }
 // No physical obstacles are placed on the riding line.
 // No collectibles, boost pads or artificial objects interrupt the mountain route.
