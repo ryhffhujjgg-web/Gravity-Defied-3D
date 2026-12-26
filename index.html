@@ -24,6 +24,7 @@
 </div><div class="panel hidden" id="endPanel"><div class="kicker" id="endKicker">РЕЗУЛЬТАТ ЗАЕЗДА</div><div class="title" id="endTitle">ФИНИШ!</div><div class="desc" id="endDesc"></div><div class="row"><button id="retry" class="primary">ЕЩЁ РАЗ</button><button id="nextTrack" class="gold">СЛЕДУЮЩАЯ ТРАССА</button><button id="endMenu">В МЕНЮ</button></div></div></div><div id="toast"></div></div>
 <div id="controls"><button class="ctrl lean" data-key="back">↶ НАЗАД</button><button class="ctrl lean" data-key="forward">↷ ВПЕРЁД</button><button class="ctrl brake" data-key="brake">■ ТОРМОЗ</button><button class="ctrl gas" data-key="gas">▶ ГАЗ</button></div>
 </div>
+<script src="src/gravity-defied-physics.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
 <script>
 const $=id=>document.getElementById(id),canvas=$('game'),screen=$('screen');
@@ -46,6 +47,7 @@ let saveData={...DEFAULT};try{saveData={...DEFAULT,...JSON.parse(localStorage.ge
 function save(){try{localStorage.setItem('gd_pitbike_full',JSON.stringify(saveData));}catch{toast('Не удалось сохранить прогресс');}}
 let renderer,scene,camera,world,bikeGroup,riderGroup,wheels=[],terrainLine=[],particles=[],weatherGroup,clock=new THREE.Clock(),audioCtx,engineOsc,engineGain,musicTimer,musicStep=0,sunLight;
 let physics={x:2,y:2, vx:0,vy:0,angle:0,av:0,spin:0,ground:false},trackLength=150,elapsed=0,score=0,airTime=0,combo=0,crashes=0,checkpointX=2,challengeLives=3,mode='menu',lastUi=0,toastTimer;
+let gdPhysics=null,gdOriginX=0,gdOriginY=0;const GD_PHYSICS_SCALE=.3;
 let trackObstacles=[],trackRamps=[],trackObjects=[],crashState=null,suspensionState={front:0,rear:0},riderRig=null,trickState={airStart:0,rotation:0,flips:0,air:0,wheelie:0,points:0,labels:[]},weatherTime=0;
 const input={gas:false,brake:false,back:false,forward:false};let currentTrack=TRACKS[0],currentBiome=BIOMES[0],groundShape=[],raceWeather='Ясно';
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));const fmt=t=>`${String(Math.floor(t/60)).padStart(2,'0')}:${(t%60).toFixed(2).padStart(5,'0')}`;const rnd=(seed)=>{let x=Math.sin(seed*127.1+311.7)*43758.5453;return x-Math.floor(x)};
@@ -143,7 +145,16 @@ function terrainHeight(x){
  while(lo<hi-1){const mid=(lo+hi)>>1;if(pts[mid][0]<=rawX)lo=mid;else hi=mid;}
  const a=pts[lo],b=pts[Math.min(lo+1,pts.length-1)];
  const span=Math.max(.0001,b[0]-a[0]),t=clamp((rawX-a[0])/span,0,1);
- return (level.startY-(a[1]+(b[1]-a[1])*t))*LEVEL_X_SCALE+1.15;
+ return (level.startY-(a[1]+(b[1]-a[1])*t))*LEVEL_Y_SCALE+1.15;
+}
+
+function gdTerrainSample(localX){
+ const worldX=gdOriginX+localX*GD_PHYSICS_SCALE,level=ORIGINAL_LEVELS[currentTrack.id];
+ const rawX=level.startX+worldX/LEVEL_X_SCALE,pts=level.points;
+ let lo=0,hi=pts.length-1;while(lo<hi-1){const mid=(lo+hi)>>1;if(pts[mid][0]<=rawX)lo=mid;else hi=mid;}
+ const a=pts[lo],b=pts[Math.min(lo+1,pts.length-1)],dx=Math.max(.0001,b[0]-a[0]);
+ const slope=-(b[1]-a[1])*LEVEL_Y_SCALE/(dx*LEVEL_X_SCALE);
+ return {height:(terrainHeight(worldX)-gdOriginY)/GD_PHYSICS_SCALE,slope};
 }
 
 function buildWorld(){while(world.children.length)world.remove(world.children[0]);if(weatherGroup){scene.remove(weatherGroup);weatherGroup=null;}currentTrack=TRACKS[saveData.track];currentBiome=BIOMES[currentTrack.biome];trackLength=currentTrack.length;raceWeather=currentTrack.weather;scene.background=new THREE.Color(currentBiome.sky);scene.fog=new THREE.Fog(currentBiome.fog,saveData.quality==='low'?42:28,saveData.quality==='low'?125:105);terrainLine=[];trackObstacles=[];trackRamps=[];trackObjects=[];const level=ORIGINAL_LEVELS[currentTrack.id],rawEnd=level.startX+trackLength/LEVEL_X_SCALE,shape=new THREE.Shape();let profile=level.points.filter(p=>p[0]>=level.startX-2&&p[0]<=rawEnd);if(profile.length<2)profile=level.points.slice();const exact=profile.map(p=>levelWorldPoint(level,p));if(!exact.length||exact[0][0]>.001)exact.unshift([0,terrainHeight(0)]);const finishY=terrainHeight(trackLength);if(exact[exact.length-1][0]<trackLength-.001)exact.push([trackLength,finishY]);terrainLine=exact;const terrainBottom=Math.min(...terrainLine.map(p=>p[1]))-8;shape.moveTo(0,terrainBottom);for(const p of terrainLine)shape.lineTo(p[0],p[1]);shape.lineTo(trackLength,terrainBottom);shape.lineTo(0,terrainBottom);const ground=new THREE.Mesh(new THREE.ShapeGeometry(shape,1),material(currentBiome.ground));ground.position.z=-.8;ground.receiveShadow=true;world.add(ground);
@@ -208,8 +219,31 @@ weatherGroup=new THREE.Group();scene.add(weatherGroup);const count=saveData.qual
 }
 function resize(){if(!renderer)return;const w=Math.max(1,canvas.clientWidth),h=Math.max(1,canvas.clientHeight);renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();}
 function setBikeColor(){if(bikeGroup){scene.remove(bikeGroup);buildBike();}}
-function resetRace(){crashState=null;trackRamps.forEach(r=>r.used=false);trackObstacles.forEach(o=>o.hit=false);trackObjects.forEach(o=>{o.taken=false;if(o.mesh)o.mesh.visible=true;if(o.core)o.core.visible=true;});suspensionState={front:0,rear:0};trickState={airStart:0,rotation:0,flips:0,air:0,wheelie:0,points:0,labels:[]};weatherTime=0;const level=ORIGINAL_LEVELS[currentTrack.id],startX=(level.startX-level.points[0][0])*LEVEL_X_SCALE;physics={x:Math.max(0,startX),y:terrainHeight(Math.max(0,startX))+1.05,vx:0,vy:0,angle:0,av:0,spin:0,ground:false};elapsed=0;score=0;airTime=0;combo=0;crashes=0;checkpointX=physics.x;challengeLives=3;lastUi=0;}
-function startRace(){audioInit();buildWorld();setBikeColor();resetRace();mode='playing';saveData.mode='playing';screen.classList.add('hidden');$('pause').textContent='Ⅱ';$('retry').textContent='ЕЩЁ РАЗ';$('nextTrack').classList.remove('hidden');}
+function resetRace(){crashState=null;trackRamps.forEach(r=>r.used=false);trackObstacles.forEach(o=>o.hit=false);trackObjects.forEach(o=>{o.taken=false;if(o.mesh)o.mesh.visible=true;if(o.core)o.core.visible=true;});suspensionState={front:0,rear:0};trickState={airStart:0,rotation:0,flips:0,air:0,wheelie:0,points:0,labels:[]};weatherTime=0;const level=ORIGINAL_LEVELS[currentTrack.id],startX=(level.startX-level.points[0][0])*LEVEL_X_SCALE;physics={x:Math.max(0,startX),y:terrainHeight(Math.max(0,startX))+1.05,vx:0,vy:0,angle:0,av:0,spin:0,ground:false};gdOriginX=physics.x;gdOriginY=physics.y;gdPhysics=new GravityDefiedPhysics({x:0,y:0,league:1,terrainHeight:gdTerrainSample});elapsed=0;score=0;airTime=0;combo=0;crashes=0;checkpointX=physics.x;challengeLives=3;lastUi=0;}
+function startRace(){
+ // Normalize legacy/corrupt save values before constructing the bike and track.
+ saveData.track=Number.isInteger(Number(saveData.track))?clamp(Number(saveData.track),0,TRACKS.length-1):0;
+ saveData.bike=Number.isInteger(Number(saveData.bike))?clamp(Number(saveData.bike),0,BIKES.length-1):0;
+ if(!MODES.some(m=>m[0]===saveData.selectedMode))saveData.selectedMode='career';
+ try{
+  audioInit();
+  buildWorld();
+  setBikeColor();
+  resetRace();
+  mode='playing';saveData.mode='playing';
+  $('menuPanel').classList.add('hidden');$('endPanel').classList.add('hidden');
+  screen.classList.add('hidden');
+  $('pause').textContent='Ⅱ';$('retry').textContent='ЕЩЁ РАЗ';$('nextTrack').classList.remove('hidden');
+  save();
+ }catch(e){
+  console.error('startRace failed:',e);
+  mode='menu';saveData.mode='menu';
+  screen.classList.remove('hidden');$('menuPanel').classList.remove('hidden');$('endPanel').classList.add('hidden');
+  let error=$('startError');
+  if(!error){error=document.createElement('p');error.id='startError';error.className='desc';error.style.color='#ff8585';$('menuPanel').appendChild(error);}
+  error.textContent='Ошибка запуска заезда: '+(e&&e.message?e.message:String(e));
+ }
+}
 function showMenu(){mode='menu';saveData.mode='menu';screen.classList.remove('hidden');$('menuPanel').classList.remove('hidden');$('endPanel').classList.add('hidden');renderAll();}
 function finish(won){if(mode!=='playing')return;mode=won?'finished':'crashed';if(won){const id=saveData.track;if(saveData.selectedMode==='career'&&!saveData.completed.includes(id))saveData.completed.push(id);if(saveData.selectedMode==='career')saveData.unlocked=Math.max(saveData.unlocked,Math.min(30,id+2));const targetTime=currentTrack.length/(BIKES[saveData.bike].power*1.35);const medal=elapsed<targetTime*1.18?'ЗОЛОТО':elapsed<targetTime*1.55?'СЕРЕБРО':'БРОНЗА';const medalValue={ЗОЛОТО:3,СЕРЕБРО:2,БРОНЗА:1}[medal];saveData.medals[id]=Math.max(saveData.medals[id]||0,medalValue);const modeBonus=saveData.selectedMode==='freestyle'?Math.floor(score/4):saveData.selectedMode==='time'?Math.max(0,Math.floor((targetTime-elapsed)*5)):0;const reward=120+Math.floor(score/15)+currentTrack.diff*35+modeBonus+(medalValue*35);saveData.coins+=reward;if(saveData.selectedMode==='career'||saveData.selectedMode==='time')saveData.best[id]=!saveData.best[id]?elapsed:Math.min(saveData.best[id],elapsed);if(saveData.completed.length>=5)saveData.unlocked=Math.max(saveData.unlocked,8);if(saveData.completed.length>=15)saveData.unlocked=Math.max(saveData.unlocked,20);if(saveData.completed.length>=30)saveData.unlocked=Math.max(saveData.unlocked,35);save();$('endDesc').textContent=`Режим: ${MODES.find(m=>m[0]===saveData.selectedMode)?.[1]||'Карьера'} • Медаль: ${medal} • Время: ${fmt(elapsed)} • Очки: ${score} • Награда: ${reward} монет. ${saveData.completed.length}/50 трасс пройдено.`;}else{$('endDesc').textContent=`Время: ${fmt(elapsed)} • Очки: ${score} • Падений: ${crashes}. Попробуй изменить наклон в воздухе и мягче приземляться.`;}screen.classList.remove('hidden');$('menuPanel').classList.add('hidden');$('endPanel').classList.remove('hidden');$('endKicker').textContent=won?'ТРАССА ПРОЙДЕНА':'ЗАЕЗД ОСТАНОВЛЕН';$('endTitle').textContent=won?'ФИНИШ!':'ПАДЕНИЕ';$('retry').textContent='ЕЩЁ РАЗ';$('nextTrack').classList.toggle('hidden',!won||saveData.track>=49);$('pause').textContent='Ⅱ';}
 function getUpgrade(k){return (saveData.upgrades[saveData.bike]||{})[k]||0;}
@@ -252,8 +286,9 @@ function updateRiderFall(dt){
   riderGroup.rotation.z=-.12*Math.sin(k*Math.PI);
  }else{
   bikeGroup.rotation.z=0;riderGroup.position.set(-.05,.08,0);riderGroup.rotation.set(0,0,0);
-  physics.x=Math.max(c.baseX+.35,physics.x);physics.y=terrainHeight(physics.x)+.08;
+  physics.x=Math.max(c.baseX+.35,physics.x);physics.y=terrainHeight(physics.x)+1.05;
   physics.vx=c.speed*.62;physics.vy=0;physics.angle=0;physics.av=0;physics.ground=true;
+  gdOriginX=physics.x;gdOriginY=physics.y;gdPhysics=new GravityDefiedPhysics({x:0,y:0,league:1,terrainHeight:gdTerrainSample});
   crashState=null;trickState={airStart:physics.angle,rotation:0,flips:0,air:0,wheelie:0,points:0,labels:[]};toast('Гонщик снова на питбайке! Продолжай заезд');
  }
  bikeGroup.position.set(physics.x,physics.y,0);
@@ -267,59 +302,49 @@ function update(dt){
  if(mode!=='playing')return;
  if(crashState){updateRiderFall(dt);return;}
  elapsed+=dt;weatherTime+=dt;
- const difficulty=saveData.difficulty==='easy'?1.18:saveData.difficulty==='hard'?.78:1;
- const tunePower=getUpgrade('engine')*.8,tuneGrip=getUpgrade('tires')*.08,tuneSusp=getUpgrade('suspension')*.3,tuneBrake=getUpgrade('brakes')*.12;
- const spec=BIKES[saveData.bike],wet=(raceWeather==='Дождь'||raceWeather==='Ливень'),weatherGrip=(currentTrack.biome===2?.78:currentTrack.biome===5?.82:wet?.86:1),traction=clamp(weatherGrip+tuneGrip,.7,1.08),maxSpeed=(spec.power+tunePower)*1.3;
  const frontGround=terrainHeight(physics.x+1.05),rearGround=terrainHeight(physics.x-1.05),support=(frontGround+rearGround)*.5;
- const slope=Math.atan2(frontGround-rearGround,2.1),wasGround=physics.ground;
- if(input.gas){physics.vx+=(spec.power*.58+tunePower*.45)*traction*dt*difficulty;score+=Math.floor(Math.max(0,physics.vx)*dt*.6);}
- if(input.brake)physics.vx*=Math.pow(Math.max(.008,.035-tuneBrake),dt);else physics.vx*=Math.pow(.988,dt);
- physics.vx=clamp(physics.vx,0,maxSpeed);
- // Spring-damper suspension reacts to each wheel independently.
- const targetFront=clamp((support-frontGround)*.7+Math.max(0,Math.abs(slope)-.25)*.10,0,.24);
- const targetRear=clamp((support-rearGround)*.7+Math.max(0,Math.abs(slope)-.25)*.10,0,.24);
- suspensionState.front+=(targetFront-suspensionState.front)*Math.min(1,dt*(10+tuneSusp*3));
- suspensionState.rear+=(targetRear-suspensionState.rear)*Math.min(1,dt*(10+tuneSusp*3));
- const contact=physics.y<=support+.16&&physics.vy<=.9;
- if(contact){
-  physics.y=support+.12;physics.vy=Math.max(0,physics.vy)*.10;
-  physics.av+=(slope-physics.angle)*(5.2+tuneSusp)*dt;
-  physics.ground=true;
+ const slope=Math.atan2(frontGround-rearGround,2.1),wasGround=physics.ground,previousAngle=physics.angle;
+ gdPhysics.setInput(input);
+ const sim=gdPhysics.step(dt);
+ if(sim.crashed){triggerRiderFall('balance');return;}
+ physics.x=gdOriginX+sim.frame.x*GD_PHYSICS_SCALE;
+ physics.y=gdOriginY+sim.frame.y*GD_PHYSICS_SCALE;
+ physics.vx=sim.speed*GD_PHYSICS_SCALE;
+ physics.vy=sim.nodes[0].vy*GD_PHYSICS_SCALE;
+ physics.angle=sim.angle;
+ physics.av=dt>0?(physics.angle-previousAngle)/dt:0;
+ physics.ground=sim.nodes[1].grounded||sim.nodes[2].grounded;
+ physics.spin=(sim.frontAngle+sim.rearAngle)*.5;
+ if(input.gas)score+=Math.floor(Math.max(0,physics.vx)*dt*.6);
+ if(wasGround&&!physics.ground)trickState.airStart=physics.angle;
+ if(physics.ground){
   if(!wasGround&&airTime>.22){
    const landing=Math.abs(physics.angle-slope),airPoints=Math.floor(airTime*35);
    if(landing<.38){score+=airPoints+trickState.points;toast((trickState.labels.length?trickState.labels.join(' + ')+' • ':'')+'МЯГКОЕ ПРИЗЕМЛЕНИЕ +'+(airPoints+trickState.points));}
-   else{physics.vx*=.78;score+=Math.floor(airTime*18);toast('Жёсткое приземление');}
+   else{score+=Math.floor(airTime*18);toast('Жёсткое приземление');}
    trickState={airStart:physics.angle,rotation:0,flips:0,air:0,wheelie:0,points:0,labels:[]};
   }
   airTime=0;
  }else{
-  physics.ground=false;physics.vy-=9.5*dt;airTime+=dt;
-  if(input.back)physics.av+=3.0*dt;
-  if(input.forward)physics.av-=3.0*dt;
-  trickState.rotation=physics.angle-trickState.airStart;trickState.air=airTime;
+  airTime+=dt;trickState.rotation=physics.angle-trickState.airStart;trickState.air=airTime;
   const flips=Math.floor(Math.abs(trickState.rotation)/(Math.PI*2));
-  if(flips>trickState.flips){
-   trickState.flips=flips;const label=trickState.rotation>0?'САЛЬТО НАЗАД':'САЛЬТО ВПЕРЁД';
-   trickState.labels.push(label);trickState.points+=250*flips;toast(label+' • +'+(250*flips));
-  }
+  if(flips>trickState.flips){trickState.flips=flips;const label=trickState.rotation>0?'САЛЬТО НАЗАД':'САЛЬТО ВПЕРЁД';trickState.labels.push(label);trickState.points+=250*flips;toast(label+' • +'+(250*flips));}
   if(Math.abs(trickState.rotation)>Math.PI*.78&&Math.abs(trickState.rotation)<Math.PI*1.25&&trickState.flips===0&&!trickState.labels.includes('ПОЛУОБОРОТ')){trickState.labels.push('ПОЛУОБОРОТ');trickState.points+=90;}
  }
  if(physics.ground){
-  if(input.back)physics.av+=1.3*dt;
-  if(input.forward)physics.av-=1.3*dt;
-  // Controlled wheelie challenge: hold a stable front-wheel lift for bonus points.
   if(physics.angle>.22&&physics.angle<.72&&input.gas){trickState.wheelie+=dt;if(trickState.wheelie>1.0&&!trickState.labels.includes('ВИЛЛИ')){trickState.labels.push('ВИЛЛИ');trickState.points+=Math.floor(trickState.wheelie*110);toast('ВИЛЛИ • +'+Math.floor(trickState.wheelie*110));}}
   else if(trickState.wheelie>0)trickState.wheelie=Math.max(0,trickState.wheelie-dt*1.8);
  }
- physics.angle+=physics.av*dt;physics.av*=Math.pow(physics.ground?.18:.86,dt);
- physics.x+=physics.vx*dt;physics.y+=physics.vy*dt;physics.spin+=physics.vx*dt*1.7;
- // Keep the front and rear wheels visibly moving on separate suspension travel.
- if(wheels.length===2){wheels[0].position.y=-suspensionState.rear;wheels[1].position.y=-suspensionState.front;wheels.forEach(w=>w.rotation.z=-physics.spin);}
+ if(wheels.length===2){
+  const frame=sim.frame,angle=physics.angle,co=Math.cos(angle),si=Math.sin(angle);
+  const rear=sim.nodes[2],front=sim.nodes[1];
+  for(const [wheel,node,spin] of [[wheels[0],rear,sim.rearAngle],[wheels[1],front,sim.frontAngle]]){
+   const dx=(node.x-frame.x)*GD_PHYSICS_SCALE,dy=(node.y-frame.y)*GD_PHYSICS_SCALE;
+   wheel.position.set(dx*co+dy*si,-dx*si+dy*co,0);wheel.rotation.z=-spin;
+  }
+ }
  // The route contains only natural terrain and the large launch ramps.
  if(physics.x>=trackLength*.52&&checkpointX<trackLength*.5){checkpointX=trackLength*.52;toast('Контрольная точка сохранена');playTone(620,.12);}
- // A sharp crest is a take-off edge, not an automatic crash. Check chassis penetration against both wheel zones.
- const lowestWheelGround=Math.min(frontGround,rearGround);
- if(physics.y-.42<lowestWheelGround-.95||Math.abs(physics.angle)>2.9){triggerRiderFall('balance');return;}
  if(physics.x>=trackLength-3){finish(true);return;}
  bikeGroup.position.set(physics.x,physics.y,0);bikeGroup.rotation.z=physics.angle;
  riderGroup.rotation.z=(input.gas?-.13:0)+(input.brake?.16:0)+(physics.ground?Math.sin(elapsed*8)*.018:Math.sin(elapsed*5)*.045);
