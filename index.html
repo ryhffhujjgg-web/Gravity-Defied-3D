@@ -178,7 +178,7 @@ function buildWorld(){while(world.children.length)world.remove(world.children[0]
 // Build a real dirt body directly under the original level contour.
 // Its thickness is limited and follows every slope, crest, dip and jump face.
 const terrainShape=new THREE.Shape();
-const soilDepth=1.15;
+const soilDepth=.82;
 terrainShape.moveTo(terrainLine[0][0],terrainLine[0][1]);
 for(let i=1;i<terrainLine.length;i++)terrainShape.lineTo(terrainLine[i][0],terrainLine[i][1]);
 for(let i=terrainLine.length-1;i>=0;i--)terrainShape.lineTo(terrainLine[i][0],terrainLine[i][1]-soilDepth);
@@ -191,20 +191,32 @@ const pts=terrainLine.map(p=>new THREE.Vector3(p[0],p[1]+.025,.22));
 world.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts),
  new THREE.LineBasicMaterial({color:0xd9c19a})));
 // Keep the riding surface as a clean contour; the terrain mesh supplies its body.
-// One distant mountain layer only. Avoid overlapping silhouette bands.
-const ridge=new THREE.Shape(),base=-1.4;
-ridge.moveTo(0,base);
-for(let i=0;i<=28;i++){
- const x=trackLength*i/28;
- const peak=1.8+rnd(currentTrack.seed+i*17)*2.1;
- ridge.lineTo(x,base+peak+Math.sin(i*1.71)*.65);
+// Two intentional mountain depth layers are built below; avoid a third overlapping ridge.
+// Forest scenery uses two instanced batches instead of 190+ separate draw calls.
+const b=currentTrack.biome;
+if(b===0||b===2){
+ const count=95,trunkGeo=new THREE.CylinderGeometry(.12,.22,1.9,6),crownGeo=new THREE.ConeGeometry(.9,2.8,7);
+ const trunkMat=material(0x57402a),crownMat=new THREE.MeshStandardMaterial({color:0xffffff,roughness:.92});
+ const trunks=new THREE.InstancedMesh(trunkGeo,trunkMat,count),crowns=new THREE.InstancedMesh(crownGeo,crownMat,count);
+ trunks.name='reference-tree-trunks';crowns.name='reference-tree-crowns';
+ const dummy=new THREE.Object3D();
+ for(let i=0;i<count;i++){
+  const x=i*trackLength/90+(rnd(i+currentTrack.seed)-.5)*3,y=terrainHeight(x),z=-5-rnd(i+3)*5,scale=.7+rnd(i+9)*.8;
+  dummy.position.set(x,y+.3+.95*scale,z);dummy.rotation.set(0,0,0);dummy.scale.setScalar(scale);dummy.updateMatrix();trunks.setMatrixAt(i,dummy.matrix);
+  dummy.position.set(x,y+.3+2.7*scale,z);dummy.scale.setScalar(scale);dummy.updateMatrix();crowns.setMatrixAt(i,dummy.matrix);
+  const green=b===2?0x416b53:(i%2?0x28583b:0x397047);crowns.setColorAt(i,new THREE.Color(green));
+ }
+ trunks.instanceMatrix.needsUpdate=true;crowns.instanceMatrix.needsUpdate=true;
+ trunks.castShadow=saveData.quality==='high';crowns.castShadow=saveData.quality==='high';
+ world.add(trunks,crowns);
+}else{
+ for(let i=0;i<95;i++){
+  const x=i*trackLength/90+(rnd(i+currentTrack.seed)-.5)*3,y=terrainHeight(x),z=-5-rnd(i+3)*5;let obj;
+  if(b===1||b===4||b===5){obj=new THREE.Mesh(new THREE.ConeGeometry(1.5+rnd(i)*1.4,2.4+rnd(i+2)*3,5),material(currentBiome.accent));}
+  else{obj=new THREE.Group();const block=new THREE.Mesh(new THREE.BoxGeometry(2+rnd(i)*3,1.5+rnd(i)*4,1),material(currentBiome.accent));block.position.y=block.geometry.parameters.height/2;obj.add(block);}
+  obj.position.set(x,y+.3,z);obj.scale.setScalar(.7+rnd(i+9)*.8);world.add(obj);
+ }
 }
-ridge.lineTo(trackLength,base-1);ridge.lineTo(0,base-1);
-const mountain=new THREE.Mesh(new THREE.ShapeGeometry(ridge,56),
- new THREE.MeshStandardMaterial({color:0x52616b,roughness:1,side:THREE.DoubleSide}));
-mountain.position.z=-11;world.add(mountain);
-// layered distant scenery
-for(let i=0;i<95;i++){const x=i*trackLength/90+(rnd(i+currentTrack.seed)-.5)*3,y=terrainHeight(x),z=-5-rnd(i+3)*5;let obj;const b=currentTrack.biome;if(b===0||b===2){obj=new THREE.Group();const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.12,.22,1.9,6),material(0x57402a));trunk.position.y=.95;obj.add(trunk);const crown=new THREE.Mesh(new THREE.ConeGeometry(.9,2.8,7),material(b===2?0x416b53:(i%2?0x28583b:0x397047)));crown.position.y=2.7;obj.add(crown);}else if(b===1||b===4||b===5){obj=new THREE.Mesh(new THREE.ConeGeometry(1.5+rnd(i)*1.4,2.4+rnd(i+2)*3,5),material(currentBiome.accent));}else{obj=new THREE.Group();const block=new THREE.Mesh(new THREE.BoxGeometry(2+rnd(i)*3,1.5+rnd(i)*4,1),material(currentBiome.accent));block.position.y=block.geometry.parameters.height/2;obj.add(block);if(b===3){const pipe=new THREE.Mesh(new THREE.CylinderGeometry(.12,.12,2.8,8),material(0x9a6b40,.4,.6));pipe.rotation.z=Math.PI/2;pipe.position.y=2.2;obj.add(pipe);}}obj.position.set(x,y+.3,z);obj.scale.setScalar(.7+rnd(i+9)*.8);world.add(obj);}
 // The riding line is intentionally clear: no logs, crates, rocks, tyres or roadblocks.
 // Natural terrain only: no separate launch ramps.// Classic Gravity Defied-style course: natural mountain slopes and launch ramps.
  // No logs, crates, tire stacks or artificial roadblocks: the terrain itself is the challenge.
@@ -427,6 +439,8 @@ window.__gdDiagnostics={
  trackLength:()=>trackLength,
  trackIndex:()=>saveData.track,
  trackCount:()=>TRACKS.length,
+ instancedTreeCount:()=>world?.children.filter(o=>o.isInstancedMesh&&o.name.startsWith('reference-tree-')).reduce((n,o)=>n+o.count,0)||0,
+ mountainLayerCount:()=>world?.children.filter(o=>o.geometry?.type==='ShapeGeometry'&&o.position.z<=-8).length||0,
  cameraType:()=>camera?.isOrthographicCamera?'orthographic':'perspective',
  cameraViewHeight:CAMERA_VIEW_HEIGHT,
  pixelRatio:()=>renderer?.getPixelRatio(),
