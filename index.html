@@ -26,6 +26,30 @@
 </div>
 <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
 <script>
+(async function bootGravityDefied(){
+  const tabs=[...document.querySelectorAll('[data-tab]')];
+  tabs.forEach(button=>button.addEventListener('click',()=>{
+    tabs.forEach(x=>x.classList.toggle('active',x===button));
+    ['career','modes','garage','tuning','gear','settings'].forEach(name=>{
+      const panel=document.getElementById('tab-'+name);
+      if(panel) panel.classList.toggle('hidden',name!==button.dataset.tab);
+    });
+  }));
+  const loadScript=src=>new Promise(resolve=>{
+    const script=document.createElement('script');
+    script.src=src; script.onload=()=>resolve(true); script.onerror=()=>resolve(false);
+    document.head.appendChild(script);
+  });
+  if(!window.THREE) await loadScript('https://cdnjs.cloudflare.com/ajax/libs/three.js/0.160.0/three.min.js');
+  if(!window.THREE) await loadScript('https://unpkg.com/three@0.160.0/build/three.min.js');
+  if(!window.THREE){
+    const panel=document.getElementById('menuPanel');
+    if(panel) panel.insertAdjacentHTML('afterbegin','<div style="padding:10px;margin-bottom:10px;border:1px solid #f06464;border-radius:10px;color:#ffd0d0">Не удалось загрузить 3D-библиотеку Three.js. Проверь доступ к CDN и обнови страницу.</div>');
+    const start=document.getElementById('start'),startMode=document.getElementById('startMode');
+    [start,startMode].forEach(button=>{if(button)button.onclick=()=>alert('Игра не может запуститься: Three.js не загрузилась.');});
+    return;
+  }
+
 const $=id=>document.getElementById(id),canvas=$('game'),screen=$('screen');
 const BIOMES=[
  {name:'Зелёный лес',sky:0x83c9e8,fog:0x9dcbd4,ground:0x59452f,accent:0x32633b,weather:'Дождь',surface:'Грязь'},
@@ -376,4 +400,6 @@ $('sound').onclick=()=>{saveData.muted=!saveData.muted;$('sound').textContent=sa
 document.querySelectorAll('[data-key]').forEach(b=>{const k=b.dataset.key;const down=e=>{e.preventDefault();input[k]=true;b.classList.add('down');audioInit();};const up=e=>{input[k]=false;b.classList.remove('down');};b.addEventListener('pointerdown',down);['pointerup','pointercancel','pointerleave','lostpointercapture'].forEach(ev=>b.addEventListener(ev,up));});const keymap={ArrowRight:'gas',KeyD:'gas',ArrowLeft:'brake',KeyA:'brake',ArrowUp:'back',KeyW:'back',ArrowDown:'forward',KeyS:'forward'};window.addEventListener('keydown',e=>{if(keymap[e.code])input[keymap[e.code]]=true;});window.addEventListener('keyup',e=>{if(keymap[e.code])input[keymap[e.code]]=false;});window.addEventListener('blur',()=>{Object.keys(input).forEach(k=>input[k]=false);document.querySelectorAll('.ctrl').forEach(b=>b.classList.remove('down'));});document.addEventListener('visibilitychange',()=>{if(document.hidden){Object.keys(input).forEach(k=>input[k]=false);if(mode==='playing'){$('pause').click();}}});
 function frame(){requestAnimationFrame(frame);const dt=Math.min(clock.getDelta(),.035);update(dt);audioTick();render();}
 try{init();renderModes();renderAll();buildWorld();resetRace();frame();}catch(e){console.error(e);$('menuPanel').innerHTML=`<div class="title">Не удалось запустить 3D</div><p class="desc">Проверь интернет и поддержку WebGL. ${String(e.message)}</p>`;}
+
+})();
 </script></body></html>
