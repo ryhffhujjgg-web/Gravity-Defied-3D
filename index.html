@@ -75,6 +75,43 @@ const input={gas:false,brake:false,back:false,forward:false};let currentTrack=TR
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));const fmt=t=>`${String(Math.floor(t/60)).padStart(2,'0')}:${(t%60).toFixed(2).padStart(5,'0')}`;const rnd=(seed)=>{let x=Math.sin(seed*127.1+311.7)*43758.5453;return x-Math.floor(x)};
 function toast(s){const el=$('toast');el.textContent=s;el.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove('show'),1800)}
 function material(color,rough=.8,metal=0){return new THREE.MeshStandardMaterial({color,roughness:rough,metalness:metal});}
+function createGroundTexture(biome){
+ const size=256,canvas=document.createElement('canvas');canvas.width=size;canvas.height=size;
+ const ctx=canvas.getContext('2d',{alpha:false});
+ const palettes=[
+  {base:'#6b5439',light:'#9b7a50',mid:'#806342',dark:'#443628',grain:'#c0a078'},
+  {base:'#786451',light:'#b09170',mid:'#92775d',dark:'#514638',grain:'#cbb08b'},
+  {base:'#4d503c',light:'#75805a',mid:'#626b49',dark:'#30382e',grain:'#9aa078'},
+  {base:'#555d63',light:'#879198',mid:'#6c777e',dark:'#363e43',grain:'#aab2b8'},
+  {base:'#aa8050',light:'#d0a56b',mid:'#bd915a',dark:'#725234',grain:'#e2bc82'},
+  {base:'#aebdca',light:'#e4edf3',mid:'#cad7e0',dark:'#788b9a',grain:'#f3f7fa'}
+ ];
+ const p=palettes[biome?.index??0]||palettes[0];
+ ctx.fillStyle=p.base;ctx.fillRect(0,0,size,size);
+ const rand=n=>rnd(n*19.173+biome.index*71.7);
+ function mark(x,y,rx,ry,color,alpha,rotation){
+  ctx.save();ctx.translate(x,y);ctx.rotate(rotation);ctx.globalAlpha=alpha;ctx.fillStyle=color;
+  ctx.beginPath();ctx.ellipse(0,0,rx,ry,0,0,Math.PI*2);ctx.fill();ctx.restore();
+ }
+ for(let i=0;i<420;i++){
+  const x=rand(i+1)*size,y=rand(i+701)*size,rx=.8+rand(i+1201)*5.5,ry=.6+rand(i+1701)*2.1;
+  const color=i%5===0?p.dark:i%3===0?p.light:p.mid,alpha=.12+rand(i+2201)*.22,rot=(rand(i+2701)-.5)*.8;
+  const xs=[0],ys=[0];if(x-rx<2)xs.push(size);if(x+rx>size-2)xs.push(-size);if(y-ry<2)ys.push(size);if(y+ry>size-2)ys.push(-size);
+  for(const ox of xs)for(const oy of ys)mark(x+ox,y+oy,rx,ry,color,alpha,rot);
+ }
+ for(let i=0;i<760;i++){
+  const x=rand(i+3101)*size,y=rand(i+3901)*size,r=.35+rand(i+4701)*1.15;
+  ctx.globalAlpha=.12+rand(i+5101)*.28;ctx.fillStyle=i%4===0?p.grain:i%3===0?p.dark:p.light;
+  ctx.fillRect(x,y,r,r*.75);
+ }
+ ctx.globalAlpha=1;
+ const texture=new THREE.CanvasTexture(canvas);
+ texture.wrapS=THREE.RepeatWrapping;texture.wrapT=THREE.RepeatWrapping;
+ texture.repeat.set(.5,.5);texture.colorSpace=THREE.SRGBColorSpace;
+ texture.generateMipmaps=true;texture.minFilter=THREE.LinearMipmapLinearFilter;texture.magFilter=THREE.LinearFilter;
+ texture.anisotropy=renderer?Math.min(4,renderer.capabilities.getMaxAnisotropy()):1;
+ texture.needsUpdate=true;return texture;
+}
 function addBox(parent,w,h,d,color,x,y,z,metal=0){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),material(color,.58,metal));m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;parent.add(m);return m;}
 function addRod(parent,a,b,r,color,metal=.35){const va=new THREE.Vector3(...a),vb=new THREE.Vector3(...b),dir=vb.clone().sub(va);const m=new THREE.Mesh(new THREE.CylinderGeometry(r,r,dir.length(),8),material(color,.42,metal));m.position.copy(va.add(vb).multiplyScalar(.5));m.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),dir.normalize());m.castShadow=true;parent.add(m);return m;}
 const CAMERA_VIEW_HEIGHT=17;function init(){renderer=new THREE.WebGLRenderer({canvas,antialias:saveData.quality==='high',powerPreference:'high-performance'});renderer.setPixelRatio(Math.min(devicePixelRatio||1,saveData.quality==='high'?1.25:saveData.quality==='low'?.75:1));renderer.setSize(canvas.clientWidth,canvas.clientHeight,false);renderer.shadowMap.enabled=saveData.quality!=='low';renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();toast('Графика перезапускается — обнови страницу');});scene=new THREE.Scene();camera=new THREE.OrthographicCamera(-CAMERA_VIEW_HEIGHT/2,CAMERA_VIEW_HEIGHT/2,CAMERA_VIEW_HEIGHT/2,-CAMERA_VIEW_HEIGHT/2,.1,500);camera.position.set(0,7,23);scene.add(new THREE.HemisphereLight(0xdceeff,0x51402c,1.9));sunLight=new THREE.DirectionalLight(0xffedcf,2.1);sunLight.position.set(-7,13,9);sunLight.castShadow=saveData.quality!=='low';const shadowSize=saveData.quality==='high'?1024:512;sunLight.shadow.mapSize.set(shadowSize,shadowSize);scene.add(sunLight);world=new THREE.Group();scene.add(world);buildBike();resize();window.addEventListener('resize',resize);}
@@ -183,9 +220,10 @@ terrainShape.moveTo(terrainLine[0][0],terrainLine[0][1]);
 for(let i=1;i<terrainLine.length;i++)terrainShape.lineTo(terrainLine[i][0],terrainLine[i][1]);
 for(let i=terrainLine.length-1;i>=0;i--)terrainShape.lineTo(terrainLine[i][0],terrainLine[i][1]-soilDepth);
 terrainShape.closePath();
-const dirt=new THREE.Mesh( new THREE.ShapeGeometry(terrainShape,2),
- new THREE.MeshStandardMaterial({color:currentBiome.ground,roughness:.98,side:THREE.DoubleSide}));
-dirt.position.z=.05;dirt.receiveShadow=true;world.add(dirt);
+const dirtTexture=createGroundTexture(currentBiome);
+const dirt=new THREE.Mesh(new THREE.ShapeGeometry(terrainShape,2),
+ new THREE.MeshStandardMaterial({color:0xffffff,map:dirtTexture,roughness:.98,metalness:0,side:THREE.DoubleSide}));
+dirt.name='reference-terrain-surface';dirt.position.z=.05;dirt.receiveShadow=true;world.add(dirt);
 // A narrow light edge makes the actual riding contour readable without replacing its shape.
 const pts=terrainLine.map(p=>new THREE.Vector3(p[0],p[1]+.025,.22));
 world.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts),
@@ -441,6 +479,8 @@ window.__gdDiagnostics={
  trackCount:()=>TRACKS.length,
  instancedTreeCount:()=>world?.children.filter(o=>o.isInstancedMesh&&o.name.startsWith('reference-tree-')).reduce((n,o)=>n+o.count,0)||0,
  mountainLayerCount:()=>world?.children.filter(o=>o.geometry?.type==='ShapeGeometry'&&o.position.z<=-8).length||0,
+ terrainHasTexture:()=>!!world?.children.find(o=>o.name==='reference-terrain-surface')?.material?.map,
+ terrainTextureRepeat:()=>world?.children.find(o=>o.name==='reference-terrain-surface')?.material?.map?.repeat?.x,
  cameraType:()=>camera?.isOrthographicCamera?'orthographic':'perspective',
  cameraViewHeight:CAMERA_VIEW_HEIGHT,
  pixelRatio:()=>renderer?.getPixelRatio(),
