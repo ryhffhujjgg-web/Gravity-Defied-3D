@@ -165,7 +165,7 @@ class GravityDefiedPhysics{
   if(this.field36||wheelSpan<983040||wheelSpan>4587520||Math.abs(this.angle)>2.9){this.crashed=true;if(this.onCrash)this.onCrash(this.snapshot());}
   return this.snapshot();
  }
- snapshot(){const n=this.nodes.map(v=>v.states[this.index01]);return{nodes:n.map(s=>({x:real(s.x),y:real(s.y),vx:real(s.field382),vy:real(s.field383),grounded:s.grounded})),frame:{x:real(n[0].x),y:real(n[0].y)},frontWheel:{x:real(n[1].x),y:real(n[1].y)},rearWheel:{x:real(n[2].x),y:real(n[2].y)},angle:this.angle||0,speed:this.speed||0,crashed:this.crashed};}
+ snapshot(){const n=this.nodes.map(v=>v.states[this.index01]);return{nodes:n.map(s=>({x:real(s.x),y:real(s.y),vx:real(s.field382),vy:real(s.field383),grounded:s.grounded})),frame:{x:real(n[0].x),y:real(n[0].y)},frontWheel:{x:real(n[1].x),y:real(n[1].y)},rearWheel:{x:real(n[2].x),y:real(n[2].y)},frontAngle:real(n[1].angle),rearAngle:real(n[2].angle),angle:this.angle||0,speed:this.speed||0,crashed:this.crashed};}
 }
 root.GravityDefiedPhysics=GravityDefiedPhysics;
 })(typeof window!=='undefined'?window:globalThis);
