@@ -104,7 +104,7 @@ try {
       Math.min(...Array.from({length: 100}, (_, i) =>
       window.__gdDiagnostics.terrainHeight(i * window.__gdDiagnostics.trackLength() / 99)))
   }));
-  assert.equal(terrainState.scaleY, 0.26, "original level X/Y proportions must be preserved");
+  assert.equal(terrainState.scaleY, 0.04, "original Gravity Defied vertical scale must be preserved");
   assert.ok(terrainState.terrainRange > 3, "the original track profile must retain visible hills and dips");
   assert.ok(Math.abs(terrainState.playerY - terrainState.rideY) < 0.001,
     "bike must spawn at wheel-radius clearance above the terrain");
