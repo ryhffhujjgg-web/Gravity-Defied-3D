@@ -109,10 +109,14 @@ try {
   assert.equal(await page.evaluate(() => window.__gdDiagnostics?.trackCount()), 1, "only the reference level must be selectable during prototype work");
   assert.equal(await page.evaluate(() => window.__gdDiagnostics?.cameraType()), "orthographic", "reference level must use a stable side-view camera");
   assert.equal(await page.evaluate(() => window.__gdDiagnostics?.cameraViewHeight), 17, "reference camera framing must use a fixed world-space height");
+  assert.equal(await page.evaluate(() => window.__gdDiagnostics?.physicsStep), 1 / 120, "bike physics must run at a fixed 120 Hz step");
   assert.equal(await page.evaluate(() => window.__gdDiagnostics?.instancedTreeCount()), 190, "forest trees must render in two instanced batches");
   assert.equal(await page.evaluate(() => window.__gdDiagnostics?.mountainLayerCount()), 2, "reference scene must have exactly two distant mountain layers");
   assert.equal(await page.evaluate(() => window.__gdDiagnostics?.terrainHasTexture()), true, "reference terrain must use its procedural dirt texture");
   assert.equal(await page.evaluate(() => window.__gdDiagnostics?.terrainTextureRepeat()), 0.5, "terrain texture must tile over the course instead of stretching across the full level");
+  await page.waitForTimeout(120);
+  const gpuMemory = await page.evaluate(() => window.__gdDiagnostics?.gpuMemory());
+  assert.ok(gpuMemory && gpuMemory.textures <= 1, "scene rebuild must not retain old terrain textures");
   assert.ok(Math.abs(terrainState.playerY - terrainState.rideY) < 0.001,
     "bike must spawn at wheel-radius clearance above the terrain");
   assert.ok(terrainState.wheelRadius > 0.6, "wheel contact must use the actual tire radius");
