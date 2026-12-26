@@ -79,14 +79,11 @@ class GravityDefiedPhysics{
   else if(this.input.forward){base[0]=18724;base[1]=26214;base[3]=14563;}
   for(let i=0;i<6;i++)this.nodes[i].mass=mul(base[i],this.field14);
   if(this.input.back||this.input.forward){
-   const fade=this.field39<0?clamp(div(this.motoParam9-abs(this.field39),this.motoParam9),0,ONE):ONE;
-   const strength=mul(this.motoParam8,fade);
-   const vx=mul(-dy,strength),vy=mul(dx,strength);
-   const sign=this.input.back? -1:1;
+   const fade=(this.input.back&&this.field39<0)||(this.input.forward&&this.field39>0)?clamp(div(this.motoParam9-abs(this.field39),this.motoParam9),0,ONE):ONE;
+   const strength=mul(this.motoParam8,fade),vx=mul(-dy,strength),vy=mul(dx,strength),ux=mul(dx,strength),uy=mul(dy,strength);
    const n4=this.nodes[4].states[this.index01],n3=this.nodes[3].states[this.index01],n5=this.nodes[5].states[this.index01];
-   n4.field382-=vx*sign;n4.field383-=mul(dx,strength)*sign;
-   n3.field382+=vx*sign;n3.field383+=mul(dx,strength)*sign;
-   n5.field382-=vx*sign;n5.field383-=mul(dy,strength)*sign;
+   if(this.input.back){n4.field382-=vx;n4.field383-=vy;n3.field382+=vx;n3.field383+=vy;n5.field382-=ux;n5.field383-=uy;}
+   else{n4.field382+=vx;n4.field383+=vy;n3.field382-=vx;n3.field383-=vy;n5.field382+=ux;n5.field383+=uy;}
    if(this.input.back)this.field37=Math.max(0,this.field37-(this.field37>32768?1638:3276));
    else this.field37=Math.min(ONE,this.field37+(this.field37>32768?1638:3276));
   }else if(this.field37<26214)this.field37=Math.min(26214,this.field37+3276);
