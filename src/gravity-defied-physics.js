@@ -79,7 +79,7 @@ class GravityDefiedPhysics{
   if(this.input.back){base[0]=18724;base[2]=10082;base[4]=14563;}
   else if(this.input.forward){base[0]=18724;base[1]=26214;base[3]=14563;}
   for(let i=0;i<6;i++)this.nodes[i].mass=mul(base[i],this.field14);
-  if(this.input.back||this.input.forward){
+  if((this.input.back&&this.field39>-this.motoParam9)||(this.input.forward&&this.field39<this.motoParam9)){
    const fade=(this.input.back&&this.field39<0)||(this.input.forward&&this.field39>0)?clamp(div(this.motoParam9-abs(this.field39),this.motoParam9),0,ONE):ONE;
    const strength=mul(this.motoParam8,fade),vx=mul(-dy,strength),vy=mul(dx,strength),ux=mul(dx,strength),uy=mul(dy,strength);
    const n4=this.nodes[4].states[this.index01],n3=this.nodes[3].states[this.index01],n5=this.nodes[5].states[this.index01];
