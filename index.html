@@ -166,12 +166,17 @@ function terrainHeight(x){
  while(lo<hi-1){const mid=(lo+hi)>>1;if(pts[mid][0]<=rawX)lo=mid;else hi=mid;}
  const a=pts[lo],b=pts[Math.min(lo+1,pts.length-1)];
  const span=Math.max(.0001,b[0]-a[0]),t=clamp((rawX-a[0])/span,0,1);
- return (level.startY-(a[1]+(b[1]-a[1])*t))*LEVEL_X_SCALE+1.15;
+ return (level.startY-(a[1]+(b[1]-a[1])*t))*LEVEL_Y_SCALE+1.15;
 }
 
-function buildWorld(){while(world.children.length)world.remove(world.children[0]);if(weatherGroup){scene.remove(weatherGroup);weatherGroup=null;}currentTrack=TRACKS[saveData.track];currentBiome=BIOMES[currentTrack.biome];trackLength=currentTrack.length;raceWeather=currentTrack.weather;scene.background=new THREE.Color(currentBiome.sky);scene.fog=new THREE.Fog(currentBiome.fog,saveData.quality==='low'?42:28,saveData.quality==='low'?125:105);terrainLine=[];trackObstacles=[];trackRamps=[];trackObjects=[];const level=ORIGINAL_LEVELS[currentTrack.id],rawEnd=level.startX+trackLength/LEVEL_X_SCALE,shape=new THREE.Shape();let profile=level.points.filter(p=>p[0]>=level.startX-2&&p[0]<=rawEnd);if(profile.length<2)profile=level.points.slice();const exact=profile.map(p=>levelWorldPoint(level,p));if(!exact.length||exact[0][0]>.001)exact.unshift([0,terrainHeight(0)]);const finishY=terrainHeight(trackLength);if(exact[exact.length-1][0]<trackLength-.001)exact.push([trackLength,finishY]);terrainLine=exact;const terrainBottom=Math.min(...terrainLine.map(p=>p[1]))-8;shape.moveTo(0,terrainBottom);for(const p of terrainLine)shape.lineTo(p[0],p[1]);shape.lineTo(trackLength,terrainBottom);shape.lineTo(0,terrainBottom);const ground=new THREE.Mesh(new THREE.ShapeGeometry(shape,1),material(currentBiome.ground));ground.position.z=-.8;ground.receiveShadow=true;world.add(ground);
+function buildWorld(){while(world.children.length)world.remove(world.children[0]);if(weatherGroup){scene.remove(weatherGroup);weatherGroup=null;}currentTrack=TRACKS[saveData.track];currentBiome=BIOMES[currentTrack.biome];trackLength=currentTrack.length;raceWeather=currentTrack.weather;scene.background=new THREE.Color(currentBiome.sky);scene.fog=new THREE.Fog(currentBiome.fog,saveData.quality==='low'?42:28,saveData.quality==='low'?125:105);terrainLine=[];trackObstacles=[];trackRamps=[];trackObjects=[];const level=ORIGINAL_LEVELS[currentTrack.id],rawEnd=level.startX+trackLength/LEVEL_X_SCALE,shape=new THREE.Shape();let profile=level.points.filter(p=>p[0]>=level.startX-2&&p[0]<=rawEnd);if(profile.length<2)profile=level.points.slice();const exact=profile.map(p=>levelWorldPoint(level,p));if(!exact.length||exact[0][0]>.001)exact.unshift([0,terrainHeight(0)]);const finishY=terrainHeight(trackLength);if(exact[exact.length-1][0]<trackLength-.001)exact.push([trackLength,finishY]);terrainLine=exact;const terrainBottom=Math.min(...terrainLine.map(p=>p[1]))-8;shape.moveTo(0,terrainBottom);for(const p of terrainLine)shape.lineTo(p[0],p[1]);shape.lineTo(trackLength,terrainBottom);shape.lineTo(0,terrainBottom);const ground=new THREE.Mesh(new THREE.ShapeGeometry(shape,1),new THREE.MeshStandardMaterial({color:currentBiome.ground,roughness:.94,side:THREE.DoubleSide}));ground.position.z=-.8;ground.receiveShadow=true;world.add(ground);
 // track top strip
-const pts=terrainLine.map(p=>new THREE.Vector3(p[0],p[1]+.045,.05));const line=new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts),new THREE.LineBasicMaterial({color:0xc5a77c}));world.add(line);
+const pts=terrainLine.map(p=>new THREE.Vector3(p[0],p[1]+.045,.05));const line=new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts),new THREE.LineBasicMaterial({color:0xe0c18d}));world.add(line);
+ // A solid, raised dirt lip follows the exact collision profile so every hill and jump face is visible.
+ for(let i=1;i<terrainLine.length;i++){
+  const a=terrainLine[i-1],b=terrainLine[i];
+  addRod(world,[a[0],a[1]+.045,.13],[b[0],b[1]+.045,.13],.065,0x9b744b,.05);
+ }
 // High distant mountain silhouettes reinforce the scale of the course.
 for(let layer=0;layer<2;layer++){
  const ridge=new THREE.Shape();
@@ -187,7 +192,7 @@ for(let layer=0;layer<2;layer++){
  ridge.lineTo(0,base-1);
  const mesh=new THREE.Mesh(
   new THREE.ShapeGeometry(ridge,56),
-  material(layer===0?currentBiome.accent:0x52616b)
+  new THREE.MeshStandardMaterial({color:layer===0?currentBiome.accent:0x52616b,roughness:1,side:THREE.DoubleSide})
  );
  mesh.position.z=-11-layer*4;
  world.add(mesh);
@@ -210,7 +215,7 @@ for(let i=0;i<95;i++){const x=i*trackLength/90+(rnd(i+currentTrack.seed)-.5)*3,y
   }
   ridge.lineTo(trackLength,base-1);ridge.lineTo(0,base-1);
   const mountain=new THREE.Mesh(new THREE.ShapeGeometry(ridge,48),
-   new THREE.MeshBasicMaterial({color:layer===0?0x66747a:0x46565e,transparent:true,opacity:layer===0?.34:.48,side:THREE.DoubleSide}));
+   new THREE.MeshStandardMaterial({color:layer===0?0x71818a:0x52616b,roughness:1,side:THREE.DoubleSide}));
   mountain.position.z=-8-layer*3;world.add(mountain);
  }
 // No physical obstacles are placed on the riding line.
@@ -409,6 +414,13 @@ function update(dt){
   $('progress').textContent=Math.min(100,Math.round(physics.x/trackLength*100))+'%';$('score').textContent=score.toLocaleString('ru-RU');
  }
 }
+window.__gdDiagnostics={
+ terrainHeight:x=>terrainHeight(x),
+ playerY:()=>physics.y,
+ trackLength:()=>trackLength,
+ trackIndex:()=>saveData.track,
+ scaleY:LEVEL_Y_SCALE
+};
 function render(){if(renderer&&scene&&camera)renderer.render(scene,camera);}
 function audioInit(){try{if(!audioCtx){audioCtx=new(window.AudioContext||window.webkitAudioContext)();engineOsc=audioCtx.createOscillator();engineGain=audioCtx.createGain();engineOsc.type='sawtooth';engineOsc.frequency.value=55;engineGain.gain.value=.0001;engineOsc.connect(engineGain);engineGain.connect(audioCtx.destination);engineOsc.start();}if(audioCtx.state==='suspended')audioCtx.resume();if(saveData.music&&!saveData.muted)startMusic();}catch{}}
 function musicNote(freq){if(!audioCtx||saveData.muted||!saveData.music)return;try{const o=audioCtx.createOscillator(),g=audioCtx.createGain();o.type='triangle';o.frequency.value=freq;g.gain.setValueAtTime(.0001,audioCtx.currentTime);g.gain.exponentialRampToValueAtTime(.022,audioCtx.currentTime+.025);g.gain.exponentialRampToValueAtTime(.0001,audioCtx.currentTime+.28);o.connect(g);g.connect(audioCtx.destination);o.start();o.stop(audioCtx.currentTime+.3);}catch{}}
