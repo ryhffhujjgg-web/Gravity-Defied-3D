@@ -279,9 +279,6 @@ function update(dt){
  if(mode!=='playing')return;
  if(crashState){updateRiderFall(dt);return;}
  elapsed+=dt;weatherTime+=dt;
- const difficulty=saveData.difficulty==='easy'?1.18:saveData.difficulty==='hard'?.78:1;
- const tunePower=getUpgrade('engine')*.8,tuneGrip=getUpgrade('tires')*.08,tuneSusp=getUpgrade('suspension')*.3,tuneBrake=getUpgrade('brakes')*.12;
- const spec=BIKES[saveData.bike],wet=(raceWeather==='Дождь'||raceWeather==='Ливень'),weatherGrip=(currentTrack.biome===2?.78:currentTrack.biome===5?.82:wet?.86:1),traction=clamp(weatherGrip+tuneGrip,.7,1.08),maxSpeed=(spec.power+tunePower)*1.3;
  const frontGround=terrainHeight(physics.x+1.05),rearGround=terrainHeight(physics.x-1.05),support=(frontGround+rearGround)*.5;
  const slope=Math.atan2(frontGround-rearGround,2.1),wasGround=physics.ground,previousAngle=physics.angle;
  gdPhysics.setInput(input);
