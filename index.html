@@ -130,7 +130,34 @@ function disposeObjectTree(root){
  materials.forEach(mat=>mat.dispose());
 }
 function addRod(parent,a,b,r,color,metal=.35){const va=new THREE.Vector3(...a),vb=new THREE.Vector3(...b),dir=vb.clone().sub(va);const m=new THREE.Mesh(new THREE.CylinderGeometry(r,r,dir.length(),8),material(color,.42,metal));m.position.copy(va.add(vb).multiplyScalar(.5));m.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),dir.normalize());m.castShadow=true;parent.add(m);return m;}
-const CAMERA_VIEW_HEIGHT=17;function init(){renderer=new THREE.WebGLRenderer({canvas,antialias:saveData.quality==='high',powerPreference:'high-performance'});renderer.setPixelRatio(Math.min(devicePixelRatio||1,saveData.quality==='high'?1.25:saveData.quality==='low'?.75:1));renderer.setSize(canvas.clientWidth,canvas.clientHeight,false);renderer.shadowMap.enabled=saveData.quality!=='low';renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();toast('Графика перезапускается — обнови страницу');});scene=new THREE.Scene();camera=new THREE.OrthographicCamera(-CAMERA_VIEW_HEIGHT/2,CAMERA_VIEW_HEIGHT/2,CAMERA_VIEW_HEIGHT/2,-CAMERA_VIEW_HEIGHT/2,.1,500);camera.position.set(0,7,23);scene.add(new THREE.HemisphereLight(0xdceeff,0x51402c,1.9));sunLight=new THREE.DirectionalLight(0xffedcf,2.1);sunLight.position.set(-7,13,9);sunLight.castShadow=saveData.quality!=='low';const shadowSize=saveData.quality==='high'?1024:512;sunLight.shadow.mapSize.set(shadowSize,shadowSize);scene.add(sunLight);world=new THREE.Group();scene.add(world);buildBike();resize();window.addEventListener('resize',resize);}
+function getRenderPixelRatio(){
+ const maxRatio=saveData.quality==='high'?1.25:saveData.quality==='low'?.75:1;
+ return Math.min(devicePixelRatio||1,maxRatio);
+}
+function createSkyTexture(biomeIndex){
+ const canvas=document.createElement('canvas');canvas.width=512;canvas.height=256;
+ const ctx=canvas.getContext('2d',{alpha:false});
+ const skies=[
+  ['#5b9fc9','#a4d0df','#f0d7b0'],['#b66f51','#e1b08a','#f6d2a3'],
+  ['#527b76','#9bb9a5','#c6c7a4'],['#536477','#a0acb7','#c2b9a3'],
+  ['#c18a51','#f0c98e','#fae0b0'],['#6389ad','#b8d2e4','#edf3f7']
+ ];
+ const colors=skies[biomeIndex]||skies[0],gradient=ctx.createLinearGradient(0,0,0,256);
+ gradient.addColorStop(0,colors[0]);gradient.addColorStop(.64,colors[1]);gradient.addColorStop(1,colors[2]);
+ ctx.fillStyle=gradient;ctx.fillRect(0,0,512,256);
+ ctx.save();ctx.filter='blur(13px)';ctx.fillStyle='rgba(255,255,255,.25)';
+ for(let i=0;i<5;i++){
+  const x=75+rnd(i+biomeIndex*17)*360,y=42+rnd(i+31)*85;
+  ctx.beginPath();ctx.ellipse(x,y,38+rnd(i+71)*32,7+rnd(i+91)*7,-.04,0,Math.PI*2);ctx.fill();
+ }
+ ctx.restore();
+ const texture=new THREE.CanvasTexture(canvas);
+ texture.wrapS=THREE.RepeatWrapping;texture.wrapT=THREE.ClampToEdgeWrapping;
+ texture.repeat.set(8,1);texture.colorSpace=THREE.SRGBColorSpace;
+ texture.generateMipmaps=true;texture.minFilter=THREE.LinearMipmapLinearFilter;texture.magFilter=THREE.LinearFilter;
+ texture.needsUpdate=true;return texture;
+}
+const CAMERA_VIEW_HEIGHT=17;function init(){renderer=new THREE.WebGLRenderer({canvas,antialias:saveData.quality==='high',powerPreference:'high-performance'});renderer.setPixelRatio(getRenderPixelRatio());renderer.setSize(canvas.clientWidth,canvas.clientHeight,false);renderer.shadowMap.enabled=saveData.quality!=='low';renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();toast('Графика перезапускается — обнови страницу');});scene=new THREE.Scene();camera=new THREE.OrthographicCamera(-CAMERA_VIEW_HEIGHT/2,CAMERA_VIEW_HEIGHT/2,CAMERA_VIEW_HEIGHT/2,-CAMERA_VIEW_HEIGHT/2,.1,500);camera.position.set(0,7,23);scene.add(new THREE.HemisphereLight(0xdceeff,0x51402c,1.9));sunLight=new THREE.DirectionalLight(0xffedcf,2.1);sunLight.position.set(-7,13,9);sunLight.castShadow=saveData.quality!=='low';const shadowSize=saveData.quality==='high'?1024:512;sunLight.shadow.mapSize.set(shadowSize,shadowSize);scene.add(sunLight);world=new THREE.Group();scene.add(world);buildBike();resize();window.addEventListener('resize',resize);}
 function buildBike(){
  bikeGroup=new THREE.Group();scene.add(bikeGroup);wheels=[];riderRig=null;
  const tireMat=material(0x11151a,.96),rubber=material(0x252a30,.92),rimMat=material(0xc3cbd1,.28,.82),
@@ -244,7 +271,7 @@ function bikeRideHeight(x){
  return (front+rear)*.5+.615*Math.cos(slope)+.02;
 }
 
-function buildWorld(){while(world.children.length){const child=world.children[0];world.remove(child);disposeObjectTree(child);}if(weatherGroup){scene.remove(weatherGroup);disposeObjectTree(weatherGroup);weatherGroup=null;}currentTrack=TRACKS[saveData.track];currentBiome=BIOMES[currentTrack.biome];trackLength=currentTrack.length;raceWeather=currentTrack.weather;scene.background=new THREE.Color(currentBiome.sky);scene.fog=new THREE.Fog(currentBiome.fog,saveData.quality==='low'?42:28,saveData.quality==='low'?125:105);terrainLine=[];trackObstacles=[];trackRamps=[];trackObjects=[];const level=ORIGINAL_LEVELS[currentTrack.id],rawEnd=level.startX+trackLength/LEVEL_X_SCALE,shape=new THREE.Shape();let profile=level.points.filter(p=>p[0]>=level.startX-2&&p[0]<=rawEnd);if(profile.length<2)profile=level.points.slice();const exact=profile.map(p=>levelWorldPoint(level,p));if(!exact.length||exact[0][0]>.001)exact.unshift([0,terrainHeight(0)]);const finishY=terrainHeight(trackLength);if(exact[exact.length-1][0]<trackLength-.001)exact.push([trackLength,finishY]);terrainLine=exact;
+function buildWorld(){while(world.children.length){const child=world.children[0];world.remove(child);disposeObjectTree(child);}if(weatherGroup){scene.remove(weatherGroup);disposeObjectTree(weatherGroup);weatherGroup=null;}currentTrack=TRACKS[saveData.track];currentBiome=BIOMES[currentTrack.biome];trackLength=currentTrack.length;raceWeather=currentTrack.weather;scene.background=new THREE.Color(currentBiome.sky);const skyTexture=createSkyTexture(currentTrack.biome),sky=new THREE.Mesh(new THREE.PlaneGeometry(trackLength+50,30),new THREE.MeshBasicMaterial({map:skyTexture,side:THREE.DoubleSide,depthWrite:false,toneMapped:false}));sky.name='reference-sky-background';sky.position.set(trackLength/2,5,-25);sky.renderOrder=-20;world.add(sky);scene.fog=new THREE.Fog(currentBiome.fog,saveData.quality==='low'?42:28,saveData.quality==='low'?125:105);terrainLine=[];trackObstacles=[];trackRamps=[];trackObjects=[];const level=ORIGINAL_LEVELS[currentTrack.id],rawEnd=level.startX+trackLength/LEVEL_X_SCALE,shape=new THREE.Shape();let profile=level.points.filter(p=>p[0]>=level.startX-2&&p[0]<=rawEnd);if(profile.length<2)profile=level.points.slice();const exact=profile.map(p=>levelWorldPoint(level,p));if(!exact.length||exact[0][0]>.001)exact.unshift([0,terrainHeight(0)]);const finishY=terrainHeight(trackLength);if(exact[exact.length-1][0]<trackLength-.001)exact.push([trackLength,finishY]);terrainLine=exact;
 // Build a real dirt body directly under the original level contour.
 // Its thickness is limited and follows every slope, crest, dip and jump face.
 const terrainShape=new THREE.Shape();
@@ -519,6 +546,8 @@ window.__gdDiagnostics={
  mountainLayerCount:()=>world?.children.filter(o=>o.geometry?.type==='ShapeGeometry'&&o.position.z<=-8).length||0,
  terrainHasTexture:()=>!!world?.children.find(o=>o.name==='reference-terrain-surface')?.material?.map,
  terrainTextureRepeat:()=>world?.children.find(o=>o.name==='reference-terrain-surface')?.material?.map?.repeat?.x,
+ skyHasTexture:()=>!!world?.children.find(o=>o.name==='reference-sky-background')?.material?.map,
+ sunShadowEnabled:()=>!!sunLight?.castShadow,
  cameraType:()=>camera?.isOrthographicCamera?'orthographic':'perspective',
  cameraViewHeight:CAMERA_VIEW_HEIGHT,
  pixelRatio:()=>renderer?.getPixelRatio(),
@@ -546,7 +575,7 @@ function renderUpgrades(){const c=$('upgradeCards');if(!c)return;c.innerHTML='';
 function renderGear(){const colors=['Синий','Красный','Зелёный','Оранжевый','Графит'];const c=$('gearColors');c.innerHTML='';colors.forEach((v,i)=>{const b=document.createElement('button');b.textContent=v;b.className=saveData.gear===i?'active':'';b.onclick=()=>{saveData.gear=i;save();renderGear();setBikeColor();};c.appendChild(b);});const h=$('helmetChoices');h.innerHTML='';['Жёлтый','Белый','Голубой','Красный','Зелёный'].forEach((v,i)=>{const b=document.createElement('button');b.textContent=v;b.className=saveData.helmet===i?'active':'';b.onclick=()=>{saveData.helmet=i;save();renderGear();setBikeColor();};h.appendChild(b);});}
 function renderModes(){const c=$('modeCards');c.innerHTML='';MODES.forEach(([id,name,desc])=>{const b=document.createElement('button');b.className='card'+(saveData.selectedMode===id?' active':'');b.innerHTML=`<strong>${name}</strong><small>${desc}</small>`;b.onclick=()=>{saveData.selectedMode=id;$('modeInfo').textContent=desc;$('modeTag').textContent=name.toUpperCase();renderModes();};c.appendChild(b);});}
 
-document.querySelectorAll('[data-quality]').forEach(b=>b.onclick=()=>{saveData.quality=b.dataset.quality;document.querySelectorAll('[data-quality]').forEach(x=>x.classList.toggle('active',x===b));save();if(renderer){renderer.setPixelRatio(Math.min(devicePixelRatio||1,saveData.quality==='high'?1.5:saveData.quality==='low'?.85:1.15));renderer.shadowMap.enabled=saveData.quality!=='low';if(sunLight)sunLight.castShadow=saveData.quality!=='low';}});
+document.querySelectorAll('[data-quality]').forEach(b=>b.onclick=()=>{saveData.quality=b.dataset.quality;document.querySelectorAll('[data-quality]').forEach(x=>x.classList.toggle('active',x===b));save();if(renderer){renderer.setPixelRatio(getRenderPixelRatio());renderer.shadowMap.enabled=saveData.quality!=='low';if(sunLight)sunLight.castShadow=saveData.quality!=='low';}});
 document.querySelectorAll('[data-difficulty]').forEach(b=>b.onclick=()=>{saveData.difficulty=b.dataset.difficulty;document.querySelectorAll('[data-difficulty]').forEach(x=>x.classList.toggle('active',x===b));save();});
 $('start').onclick=()=>{saveData.selectedMode='career';startRace();};$('startMode').onclick=()=>{startRace();};$('retry').onclick=startRace;$('endMenu').onclick=showMenu;$('home').onclick=showMenu;$('backCareer').onclick=()=>document.querySelector('[data-tab="career"]').click();$('nextTrack').textContent='ПОВТОРИТЬ';$('nextTrack').onclick=startRace;$('pause').onclick=()=>{if(mode==='playing'){mode='paused';screen.classList.remove('hidden');$('menuPanel').classList.add('hidden');$('endPanel').classList.remove('hidden');$('endKicker').textContent='ПАУЗА';$('endTitle').textContent='ЗАЕЗД ПРИОСТАНОВЛЕН';$('endDesc').textContent='Продолжение: нажми кнопку паузы. «Ещё раз» начнёт трассу заново.';$('retry').textContent='ЗАНОВО';$('nextTrack').classList.add('hidden');$('pause').textContent='▶';}else if(mode==='paused'){mode='playing';screen.classList.add('hidden');$('pause').textContent='Ⅱ';}};
 $('exportSave').onclick=()=>{const blob=new Blob([JSON.stringify(saveData,null,2)],{type:'application/json'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='gravity-defied-save.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);toast('Копия сохранения скачана');};$('importSave').onclick=()=>$('saveFile').click();$('saveFile').onchange=async e=>{const file=e.target.files?.[0];if(!file)return;try{const data=JSON.parse(await file.text());if(!data||typeof data!=='object'||!Array.isArray(data.completed)||!Number.isFinite(data.coins)||!Number.isFinite(data.track))throw new Error('Файл сохранения не распознан');saveData={...DEFAULT,...data};saveData.medals=saveData.medals||{};saveData.best=saveData.best||{};saveData.upgrades=saveData.upgrades||{};save();toast('Прогресс восстановлен');setTimeout(()=>location.reload(),500);}catch(err){toast('Не удалось загрузить сохранение');}e.target.value='';};
