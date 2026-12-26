@@ -93,6 +93,15 @@ try {
   assert.equal(startState.started, true,
     "race must start; diagnostics: " + (startState.startError || startState.bootError || "no message"));
 
+  const terrainState = await page.evaluate(() => ({
+    scaleY: window.__gdDiagnostics?.scaleY,
+    playerY: window.__gdDiagnostics?.playerY(),
+    groundY: window.__gdDiagnostics?.terrainHeight(0)
+  }));
+  assert.equal(terrainState.scaleY, 0.04, "vertical terrain scale must match rendered track geometry");
+  assert.ok(Math.abs(terrainState.playerY - terrainState.groundY - 1.05) < 0.001,
+    "bike must spawn directly above the visible terrain, not in mid-air");
+
   // A held gas control must affect speed, not merely change button styling.
   const gas = page.locator('[data-key="gas"]');
   await gas.dispatchEvent("pointerdown", { pointerId: 1, pointerType: "touch", isPrimary: true, button: 0 });
@@ -102,7 +111,7 @@ try {
   assert.match(speed, /[1-9]\d* км\/ч/, "gas must increase bike speed");
 
   assert.deepEqual(errors, [], "browser must have no runtime, console or network errors");
-  console.log("SMOKE TEST PASSED: Three.js loaded, menus/settings work, race starts, gas changes speed.");
+  console.log("SMOKE TEST PASSED: Three.js loaded, menus/settings work, race starts on the terrain, gas changes speed.");
 } finally {
   if (browser) await browser.close();
   await new Promise(resolveClose => server.close(resolveClose));
