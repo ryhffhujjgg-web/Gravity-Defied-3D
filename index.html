@@ -69,6 +69,7 @@ const DEFAULT={mode:'menu',track:0,bike:0,coins:0,unlocked:1,completed:[],best:{
 let saveData={...DEFAULT};try{saveData={...DEFAULT,...JSON.parse(localStorage.getItem('gd_pitbike_full')||'{}')};saveData.medals=saveData.medals||{};saveData.best=saveData.best||{};saveData.upgrades=saveData.upgrades||{};saveData.track=0;saveData.unlocked=1;}catch{}
 function save(){try{localStorage.setItem('gd_pitbike_full',JSON.stringify(saveData));}catch{toast('Не удалось сохранить прогресс');}}
 let renderer,scene,camera,world,bikeGroup,riderGroup,wheels=[],terrainLine=[],particles=[],weatherGroup,clock=window.THREE?new THREE.Clock():{getDelta:()=>0},audioCtx,engineOsc,engineGain,musicTimer,musicStep=0,sunLight;
+const PHYSICS_STEP=1/120;let physicsAccumulator=0;
 let physics={x:2,y:2, vx:0,vy:0,angle:0,av:0,spin:0,ground:false},trackLength=150,elapsed=0,score=0,airTime=0,combo=0,crashes=0,checkpointX=2,challengeLives=3,mode='menu',lastUi=0,toastTimer;
 let trackObstacles=[],trackRamps=[],trackObjects=[],crashState=null,suspensionState={front:0,rear:0},riderRig=null,trickState={airStart:0,rotation:0,flips:0,air:0,wheelie:0,points:0,labels:[]},weatherTime=0;
 const input={gas:false,brake:false,back:false,forward:false};let currentTrack=TRACKS[0],currentBiome=BIOMES[0],groundShape=[],raceWeather='Ясно';
@@ -114,6 +115,20 @@ function createGroundTexture(biome){
  texture.needsUpdate=true;return texture;
 }
 function addBox(parent,w,h,d,color,x,y,z,metal=0){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),material(color,.58,metal));m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;parent.add(m);return m;}
+function disposeObjectTree(root){
+ const geometries=new Set(),materials=new Set(),textures=new Set();
+ root.traverse(object=>{
+  if(object.geometry)geometries.add(object.geometry);
+  const list=Array.isArray(object.material)?object.material:(object.material?[object.material]:[]);
+  for(const mat of list){
+   materials.add(mat);
+   for(const value of Object.values(mat))if(value?.isTexture)textures.add(value);
+  }
+ });
+ textures.forEach(texture=>texture.dispose());
+ geometries.forEach(geometry=>geometry.dispose());
+ materials.forEach(mat=>mat.dispose());
+}
 function addRod(parent,a,b,r,color,metal=.35){const va=new THREE.Vector3(...a),vb=new THREE.Vector3(...b),dir=vb.clone().sub(va);const m=new THREE.Mesh(new THREE.CylinderGeometry(r,r,dir.length(),8),material(color,.42,metal));m.position.copy(va.add(vb).multiplyScalar(.5));m.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),dir.normalize());m.castShadow=true;parent.add(m);return m;}
 const CAMERA_VIEW_HEIGHT=17;function init(){renderer=new THREE.WebGLRenderer({canvas,antialias:saveData.quality==='high',powerPreference:'high-performance'});renderer.setPixelRatio(Math.min(devicePixelRatio||1,saveData.quality==='high'?1.25:saveData.quality==='low'?.75:1));renderer.setSize(canvas.clientWidth,canvas.clientHeight,false);renderer.shadowMap.enabled=saveData.quality!=='low';renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();toast('Графика перезапускается — обнови страницу');});scene=new THREE.Scene();camera=new THREE.OrthographicCamera(-CAMERA_VIEW_HEIGHT/2,CAMERA_VIEW_HEIGHT/2,CAMERA_VIEW_HEIGHT/2,-CAMERA_VIEW_HEIGHT/2,.1,500);camera.position.set(0,7,23);scene.add(new THREE.HemisphereLight(0xdceeff,0x51402c,1.9));sunLight=new THREE.DirectionalLight(0xffedcf,2.1);sunLight.position.set(-7,13,9);sunLight.castShadow=saveData.quality!=='low';const shadowSize=saveData.quality==='high'?1024:512;sunLight.shadow.mapSize.set(shadowSize,shadowSize);scene.add(sunLight);world=new THREE.Group();scene.add(world);buildBike();resize();window.addEventListener('resize',resize);}
 function buildBike(){
@@ -212,7 +227,7 @@ function bikeRideHeight(x){
  return (front+rear)*.5+.615*Math.cos(slope)+.02;
 }
 
-function buildWorld(){while(world.children.length)world.remove(world.children[0]);if(weatherGroup){scene.remove(weatherGroup);weatherGroup=null;}currentTrack=TRACKS[saveData.track];currentBiome=BIOMES[currentTrack.biome];trackLength=currentTrack.length;raceWeather=currentTrack.weather;scene.background=new THREE.Color(currentBiome.sky);scene.fog=new THREE.Fog(currentBiome.fog,saveData.quality==='low'?42:28,saveData.quality==='low'?125:105);terrainLine=[];trackObstacles=[];trackRamps=[];trackObjects=[];const level=ORIGINAL_LEVELS[currentTrack.id],rawEnd=level.startX+trackLength/LEVEL_X_SCALE,shape=new THREE.Shape();let profile=level.points.filter(p=>p[0]>=level.startX-2&&p[0]<=rawEnd);if(profile.length<2)profile=level.points.slice();const exact=profile.map(p=>levelWorldPoint(level,p));if(!exact.length||exact[0][0]>.001)exact.unshift([0,terrainHeight(0)]);const finishY=terrainHeight(trackLength);if(exact[exact.length-1][0]<trackLength-.001)exact.push([trackLength,finishY]);terrainLine=exact;
+function buildWorld(){while(world.children.length){const child=world.children[0];world.remove(child);disposeObjectTree(child);}if(weatherGroup){scene.remove(weatherGroup);disposeObjectTree(weatherGroup);weatherGroup=null;}currentTrack=TRACKS[saveData.track];currentBiome=BIOMES[currentTrack.biome];trackLength=currentTrack.length;raceWeather=currentTrack.weather;scene.background=new THREE.Color(currentBiome.sky);scene.fog=new THREE.Fog(currentBiome.fog,saveData.quality==='low'?42:28,saveData.quality==='low'?125:105);terrainLine=[];trackObstacles=[];trackRamps=[];trackObjects=[];const level=ORIGINAL_LEVELS[currentTrack.id],rawEnd=level.startX+trackLength/LEVEL_X_SCALE,shape=new THREE.Shape();let profile=level.points.filter(p=>p[0]>=level.startX-2&&p[0]<=rawEnd);if(profile.length<2)profile=level.points.slice();const exact=profile.map(p=>levelWorldPoint(level,p));if(!exact.length||exact[0][0]>.001)exact.unshift([0,terrainHeight(0)]);const finishY=terrainHeight(trackLength);if(exact[exact.length-1][0]<trackLength-.001)exact.push([trackLength,finishY]);terrainLine=exact;
 // Build a real dirt body directly under the original level contour.
 // Its thickness is limited and follows every slope, crest, dip and jump face.
 const terrainShape=new THREE.Shape();
@@ -292,7 +307,7 @@ for(let x=12;x<trackLength-8;x+=trackLength/4){const y=terrainHeight(x);addBox(w
 weatherGroup=new THREE.Group();scene.add(weatherGroup);const count=saveData.quality==='low'?0:saveData.quality==='high'?260:120;const geo=new THREE.BufferGeometry(),arr=new Float32Array(count*3);for(let i=0;i<count;i++){arr[i*3]=(rnd(i+13)-.5)*35;arr[i*3+1]=rnd(i+77)*18;arr[i*3+2]=2+rnd(i+91)*4;}geo.setAttribute('position',new THREE.BufferAttribute(arr,3));const col=currentTrack.biome===5?0xe7f4ff:(raceWeather==='Дождь'||raceWeather==='Ливень'?0x9fc8e2:0xb5d6e8);const points=new THREE.Points(geo,new THREE.PointsMaterial({color:col,size:currentTrack.biome===5?.08:.045,transparent:true,opacity:.65}));weatherGroup.add(points);weatherGroup.userData={points,count,kind:currentTrack.biome===5?'snow':(raceWeather==='Дождь'||raceWeather==='Ливень')?'rain':(raceWeather==='Ветер'?'wind':'dust')};
 }
 function resize(){if(!renderer)return;const w=Math.max(1,canvas.clientWidth),h=Math.max(1,canvas.clientHeight),aspect=w/h;renderer.setSize(w,h,false);camera.left=-CAMERA_VIEW_HEIGHT*aspect/2;camera.right=CAMERA_VIEW_HEIGHT*aspect/2;camera.top=CAMERA_VIEW_HEIGHT/2;camera.bottom=-CAMERA_VIEW_HEIGHT/2;camera.updateProjectionMatrix();}
-function setBikeColor(){if(bikeGroup){scene.remove(bikeGroup);buildBike();}}
+function setBikeColor(){if(bikeGroup){scene.remove(bikeGroup);disposeObjectTree(bikeGroup);buildBike();}}
 function resetRace(){
  crashState=null;trackRamps.forEach(r=>r.used=false);trackObstacles.forEach(o=>o.hit=false);
  trackObjects.forEach(o=>{o.taken=false;if(o.mesh)o.mesh.visible=true;if(o.core)o.core.visible=true;});
@@ -300,7 +315,7 @@ function resetRace(){
  // In this coordinate system world X=0 is the level's declared startX. The former
  // offset from points[0] spawned riders 55-104 world units into the track, often near the finish.
  const startX=0;
- physics={x:startX,y:bikeRideHeight(startX),vx:0,vy:0,angle:0,av:0,spin:0,ground:false};
+ physics={x:startX,y:bikeRideHeight(startX),vx:0,vy:0,angle:0,av:0,spin:0,ground:false};physicsAccumulator=0;
  if(bikeGroup)bikeGroup.position.set(physics.x,physics.y,0);
  if(camera){camera.position.set(physics.x+5,physics.y+6.2,23);camera.lookAt(physics.x+5,physics.y+1,0);}
  elapsed=0;score=0;airTime=0;combo=0;crashes=0;checkpointX=physics.x;challengeLives=3;lastUi=0;
@@ -478,6 +493,9 @@ window.__gdDiagnostics={
  trackLength:()=>trackLength,
  trackIndex:()=>saveData.track,
  trackCount:()=>TRACKS.length,
+ physicsStep:PHYSICS_STEP,
+ physicsAccumulator:()=>physicsAccumulator,
+ gpuMemory:()=>renderer?{geometries:renderer.info.memory.geometries,textures:renderer.info.memory.textures}:null,
  instancedTreeCount:()=>world?.children.filter(o=>o.isInstancedMesh&&o.name.startsWith('reference-tree-')).reduce((n,o)=>n+o.count,0)||0,
  mountainLayerCount:()=>world?.children.filter(o=>o.geometry?.type==='ShapeGeometry'&&o.position.z<=-8).length||0,
  terrainHasTexture:()=>!!world?.children.find(o=>o.name==='reference-terrain-surface')?.material?.map,
@@ -509,13 +527,13 @@ function renderUpgrades(){const c=$('upgradeCards');if(!c)return;c.innerHTML='';
 function renderGear(){const colors=['Синий','Красный','Зелёный','Оранжевый','Графит'];const c=$('gearColors');c.innerHTML='';colors.forEach((v,i)=>{const b=document.createElement('button');b.textContent=v;b.className=saveData.gear===i?'active':'';b.onclick=()=>{saveData.gear=i;save();renderGear();setBikeColor();};c.appendChild(b);});const h=$('helmetChoices');h.innerHTML='';['Жёлтый','Белый','Голубой','Красный','Зелёный'].forEach((v,i)=>{const b=document.createElement('button');b.textContent=v;b.className=saveData.helmet===i?'active':'';b.onclick=()=>{saveData.helmet=i;save();renderGear();setBikeColor();};h.appendChild(b);});}
 function renderModes(){const c=$('modeCards');c.innerHTML='';MODES.forEach(([id,name,desc])=>{const b=document.createElement('button');b.className='card'+(saveData.selectedMode===id?' active':'');b.innerHTML=`<strong>${name}</strong><small>${desc}</small>`;b.onclick=()=>{saveData.selectedMode=id;$('modeInfo').textContent=desc;$('modeTag').textContent=name.toUpperCase();renderModes();};c.appendChild(b);});}
 
-document.querySelectorAll('[data-quality]').forEach(b=>b.onclick=()=>{saveData.quality=b.dataset.quality;document.querySelectorAll('[data-quality]').forEach(x=>x.classList.toggle('active',x===b));save();if(renderer){renderer.setPixelRatio(Math.min(devicePixelRatio||1,saveData.quality==='high'?1.5:saveData.quality==='low'?.85:1.15));renderer.shadowMap.enabled=saveData.quality!=='low';}});
+document.querySelectorAll('[data-quality]').forEach(b=>b.onclick=()=>{saveData.quality=b.dataset.quality;document.querySelectorAll('[data-quality]').forEach(x=>x.classList.toggle('active',x===b));save();if(renderer){renderer.setPixelRatio(Math.min(devicePixelRatio||1,saveData.quality==='high'?1.5:saveData.quality==='low'?.85:1.15));renderer.shadowMap.enabled=saveData.quality!=='low';if(sunLight)sunLight.castShadow=saveData.quality!=='low';}});
 document.querySelectorAll('[data-difficulty]').forEach(b=>b.onclick=()=>{saveData.difficulty=b.dataset.difficulty;document.querySelectorAll('[data-difficulty]').forEach(x=>x.classList.toggle('active',x===b));save();});
 $('start').onclick=()=>{saveData.selectedMode='career';startRace();};$('startMode').onclick=()=>{startRace();};$('retry').onclick=startRace;$('endMenu').onclick=showMenu;$('home').onclick=showMenu;$('backCareer').onclick=()=>document.querySelector('[data-tab="career"]').click();$('nextTrack').textContent='ПОВТОРИТЬ';$('nextTrack').onclick=startRace;$('pause').onclick=()=>{if(mode==='playing'){mode='paused';screen.classList.remove('hidden');$('menuPanel').classList.add('hidden');$('endPanel').classList.remove('hidden');$('endKicker').textContent='ПАУЗА';$('endTitle').textContent='ЗАЕЗД ПРИОСТАНОВЛЕН';$('endDesc').textContent='Продолжение: нажми кнопку паузы. «Ещё раз» начнёт трассу заново.';$('retry').textContent='ЗАНОВО';$('nextTrack').classList.add('hidden');$('pause').textContent='▶';}else if(mode==='paused'){mode='playing';screen.classList.add('hidden');$('pause').textContent='Ⅱ';}};
 $('exportSave').onclick=()=>{const blob=new Blob([JSON.stringify(saveData,null,2)],{type:'application/json'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='gravity-defied-save.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);toast('Копия сохранения скачана');};$('importSave').onclick=()=>$('saveFile').click();$('saveFile').onchange=async e=>{const file=e.target.files?.[0];if(!file)return;try{const data=JSON.parse(await file.text());if(!data||typeof data!=='object'||!Array.isArray(data.completed)||!Number.isFinite(data.coins)||!Number.isFinite(data.track))throw new Error('Файл сохранения не распознан');saveData={...DEFAULT,...data};saveData.medals=saveData.medals||{};saveData.best=saveData.best||{};saveData.upgrades=saveData.upgrades||{};save();toast('Прогресс восстановлен');setTimeout(()=>location.reload(),500);}catch(err){toast('Не удалось загрузить сохранение');}e.target.value='';};
 $('sound').onclick=()=>{saveData.muted=!saveData.muted;$('sound').textContent=saveData.muted?'ЗВУК: ВЫКЛ':'ЗВУК: ВКЛ';$('musicToggle').textContent='Музыка: '+(saveData.music?'вкл.':'выкл.');if(saveData.muted){if(engineGain&&audioCtx)engineGain.gain.setTargetAtTime(.0001,audioCtx.currentTime,.05);stopMusic();}else{audioInit();}save();};$('musicToggle').onclick=()=>{saveData.music=!saveData.music;$('musicToggle').textContent='Музыка: '+(saveData.music?'вкл.':'выкл.');if(saveData.music){audioInit();startMusic();}else stopMusic();save();toast('Музыка '+(saveData.music?'включена':'выключена'));};$('tuneReset').onclick=()=>{if(confirm('Сбросить улучшения выбранного мотоцикла?')){delete saveData.upgrades[saveData.bike];save();renderUpgrades();}};$('resetSave').onclick=()=>{if(confirm('Удалить весь игровой прогресс?')){localStorage.removeItem('gd_pitbike_full');location.reload();}};
 document.querySelectorAll('[data-key]').forEach(b=>{const k=b.dataset.key;const down=e=>{e.preventDefault();input[k]=true;b.classList.add('down');audioInit();};const up=e=>{input[k]=false;b.classList.remove('down');};b.addEventListener('pointerdown',down);['pointerup','pointercancel','pointerleave','lostpointercapture'].forEach(ev=>b.addEventListener(ev,up));});const keymap={ArrowRight:'gas',KeyD:'gas',ArrowLeft:'brake',KeyA:'brake',ArrowUp:'back',KeyW:'back',ArrowDown:'forward',KeyS:'forward'};window.addEventListener('keydown',e=>{if(keymap[e.code])input[keymap[e.code]]=true;});window.addEventListener('keyup',e=>{if(keymap[e.code])input[keymap[e.code]]=false;});window.addEventListener('blur',()=>{Object.keys(input).forEach(k=>input[k]=false);document.querySelectorAll('.ctrl').forEach(b=>b.classList.remove('down'));});document.addEventListener('visibilitychange',()=>{if(document.hidden){Object.keys(input).forEach(k=>input[k]=false);if(mode==='playing'){$('pause').click();}}});
-function frame(){requestAnimationFrame(frame);const dt=Math.min(clock.getDelta(),.035);update(dt);audioTick();render();}
+function frame(){requestAnimationFrame(frame);const frameDelta=Math.min(clock.getDelta(),.05);physicsAccumulator=Math.min(physicsAccumulator+frameDelta,PHYSICS_STEP*8);let steps=0;while(physicsAccumulator>=PHYSICS_STEP&&steps<8){update(PHYSICS_STEP);physicsAccumulator-=PHYSICS_STEP;steps++;}audioTick();render();}
 // Build the complete menu before touching WebGL. Menu/settings remain usable even if graphics cannot start.
 renderModes();
 renderAll();
