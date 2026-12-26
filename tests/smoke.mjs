@@ -76,6 +76,7 @@ try {
     "difficulty selector must respond");
 
   await page.locator('[data-tab="career"]').click();
+  const initialGpuMemory = await page.evaluate(() => window.__gdDiagnostics?.gpuMemory());
   await page.locator("#start").click();
   await page.waitForFunction(() => {
     const screen = document.getElementById("screen");
@@ -116,7 +117,8 @@ try {
   assert.equal(await page.evaluate(() => window.__gdDiagnostics?.terrainTextureRepeat()), 0.5, "terrain texture must tile over the course instead of stretching across the full level");
   await page.waitForTimeout(120);
   const gpuMemory = await page.evaluate(() => window.__gdDiagnostics?.gpuMemory());
-  assert.ok(gpuMemory && gpuMemory.textures <= 1, "scene rebuild must not retain old terrain textures");
+  assert.ok(gpuMemory && initialGpuMemory && gpuMemory.textures === initialGpuMemory.textures, "scene rebuild must dispose the previous terrain texture");
+  assert.equal(gpuMemory.geometries, initialGpuMemory.geometries, "scene rebuild must release previous terrain and scenery geometries");
   assert.ok(Math.abs(terrainState.playerY - terrainState.rideY) < 0.001,
     "bike must spawn at wheel-radius clearance above the terrain");
   assert.ok(terrainState.wheelRadius > 0.6, "wheel contact must use the actual tire radius");
