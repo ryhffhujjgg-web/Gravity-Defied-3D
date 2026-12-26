@@ -427,7 +427,13 @@ window.__gdDiagnostics={
  trackLength:()=>trackLength,
  trackIndex:()=>saveData.track,
  scaleY:LEVEL_Y_SCALE,
- wheelRadius:.615
+ wheelRadius:.615,
+ speed:()=>physics.vx,
+ angle:()=>physics.angle,
+ grounded:()=>physics.ground,
+ crashed:()=>!!crashState,
+ playerX:()=>physics.x,
+ playerY:()=>physics.y
 };
 function render(){if(renderer&&scene&&camera)renderer.render(scene,camera);}
 function audioInit(){try{if(!audioCtx){audioCtx=new(window.AudioContext||window.webkitAudioContext)();engineOsc=audioCtx.createOscillator();engineGain=audioCtx.createGain();engineOsc.type='sawtooth';engineOsc.frequency.value=55;engineGain.gain.value=.0001;engineOsc.connect(engineGain);engineGain.connect(audioCtx.destination);engineOsc.start();}if(audioCtx.state==='suspended')audioCtx.resume();if(saveData.music&&!saveData.muted)startMusic();}catch{}}
