@@ -86,9 +86,10 @@ function createGroundTexture(biome){
   {base:'#aa8050',light:'#d0a56b',mid:'#bd915a',dark:'#725234',grain:'#e2bc82'},
   {base:'#aebdca',light:'#e4edf3',mid:'#cad7e0',dark:'#788b9a',grain:'#f3f7fa'}
  ];
- const p=palettes[biome?.index??0]||palettes[0];
+ const biomeIndex=Number.isInteger(biome)?biome:0;
+ const p=palettes[biomeIndex]||palettes[0];
  ctx.fillStyle=p.base;ctx.fillRect(0,0,size,size);
- const rand=n=>rnd(n*19.173+biome.index*71.7);
+ const rand=n=>rnd(n*19.173+biomeIndex*71.7);
  function mark(x,y,rx,ry,color,alpha,rotation){
   ctx.save();ctx.translate(x,y);ctx.rotate(rotation);ctx.globalAlpha=alpha;ctx.fillStyle=color;
   ctx.beginPath();ctx.ellipse(0,0,rx,ry,0,0,Math.PI*2);ctx.fill();ctx.restore();
@@ -220,7 +221,7 @@ terrainShape.moveTo(terrainLine[0][0],terrainLine[0][1]);
 for(let i=1;i<terrainLine.length;i++)terrainShape.lineTo(terrainLine[i][0],terrainLine[i][1]);
 for(let i=terrainLine.length-1;i>=0;i--)terrainShape.lineTo(terrainLine[i][0],terrainLine[i][1]-soilDepth);
 terrainShape.closePath();
-const dirtTexture=createGroundTexture(currentBiome);
+const dirtTexture=createGroundTexture(currentTrack.biome);
 const dirt=new THREE.Mesh(new THREE.ShapeGeometry(terrainShape,2),
  new THREE.MeshStandardMaterial({color:0xffffff,map:dirtTexture,roughness:.98,metalness:0,side:THREE.DoubleSide}));
 dirt.name='reference-terrain-surface';dirt.position.z=.05;dirt.receiveShadow=true;world.add(dirt);
