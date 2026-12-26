@@ -263,8 +263,9 @@ function updateRiderFall(dt){
   riderGroup.rotation.z=-.12*Math.sin(k*Math.PI);
  }else{
   bikeGroup.rotation.z=0;riderGroup.position.set(-.05,.08,0);riderGroup.rotation.set(0,0,0);
-  physics.x=Math.max(c.baseX+.35,physics.x);physics.y=terrainHeight(physics.x)+.08;
+  physics.x=Math.max(c.baseX+.35,physics.x);physics.y=terrainHeight(physics.x)+1.05;
   physics.vx=c.speed*.62;physics.vy=0;physics.angle=0;physics.av=0;physics.ground=true;
+  gdOriginX=physics.x;gdOriginY=physics.y;gdPhysics=new GravityDefiedPhysics({x:0,y:0,league:1,terrainHeight:gdTerrainSample});
   crashState=null;trickState={airStart:physics.angle,rotation:0,flips:0,air:0,wheelie:0,points:0,labels:[]};toast('Гонщик снова на питбайке! Продолжай заезд');
  }
  bikeGroup.position.set(physics.x,physics.y,0);
