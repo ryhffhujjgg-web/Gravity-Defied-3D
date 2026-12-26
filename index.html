@@ -175,34 +175,38 @@ function bikeRideHeight(x){
 }
 
 function buildWorld(){while(world.children.length)world.remove(world.children[0]);if(weatherGroup){scene.remove(weatherGroup);weatherGroup=null;}currentTrack=TRACKS[saveData.track];currentBiome=BIOMES[currentTrack.biome];trackLength=currentTrack.length;raceWeather=currentTrack.weather;scene.background=new THREE.Color(currentBiome.sky);scene.fog=new THREE.Fog(currentBiome.fog,saveData.quality==='low'?42:28,saveData.quality==='low'?125:105);terrainLine=[];trackObstacles=[];trackRamps=[];trackObjects=[];const level=ORIGINAL_LEVELS[currentTrack.id],rawEnd=level.startX+trackLength/LEVEL_X_SCALE,shape=new THREE.Shape();let profile=level.points.filter(p=>p[0]>=level.startX-2&&p[0]<=rawEnd);if(profile.length<2)profile=level.points.slice();const exact=profile.map(p=>levelWorldPoint(level,p));if(!exact.length||exact[0][0]>.001)exact.unshift([0,terrainHeight(0)]);const finishY=terrainHeight(trackLength);if(exact[exact.length-1][0]<trackLength-.001)exact.push([trackLength,finishY]);terrainLine=exact;
-// The original game draws the course as a thin continuous contour, not a filled slab.
-// Keep the playable profile visible while leaving the space below it open.
-const pts=terrainLine.map(p=>new THREE.Vector3(p[0],p[1],.12));
-const line=new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts),new THREE.LineBasicMaterial({color:0xd9c19a,linewidth:3}));world.add(line);
+// Build a real dirt body directly under the original level contour.
+// Its thickness is limited and follows every slope, crest, dip and jump face.
+const terrainShape=new THREE.Shape();
+const soilDepth=4.2;
+terrainShape.moveTo(terrainLine[0][0],terrainLine[0][1]);
+for(let i=1;i<terrainLine.length;i++)terrainShape.lineTo(terrainLine[i][0],terrainLine[i][1]);
+for(let i=terrainLine.length-1;i>=0;i--)terrainShape.lineTo(terrainLine[i][0],terrainLine[i][1]-soilDepth);
+terrainShape.closePath();
+const dirt=new THREE.Mesh( new THREE.ShapeGeometry(terrainShape,2),
+ new THREE.MeshStandardMaterial({color:currentBiome.ground,roughness:.98,side:THREE.DoubleSide}));
+dirt.position.z=.05;dirt.receiveShadow=true;world.add(dirt);
+// A narrow light edge makes the actual riding contour readable without replacing its shape.
+const pts=terrainLine.map(p=>new THREE.Vector3(p[0],p[1]+.025,.22));
+world.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts),
+ new THREE.LineBasicMaterial({color:0xd9c19a})));
+// The dirt edge follows the profile with a rounded, low ridge.
 for(let i=1;i<terrainLine.length;i++){
  const a=terrainLine[i-1],b=terrainLine[i];
- addRod(world,[a[0],a[1],.12],[b[0],b[1],.12],.105,0x8c704e,.02);
+ addRod(world,[a[0],a[1]+.015,.24],[b[0],b[1]+.015,.24],.045,0x8c704e,.02);
 }
-// High distant mountain silhouettes reinforce the scale of the course.
-for(let layer=0;layer<2;layer++){
- const ridge=new THREE.Shape();
- const base=-1.2-layer*1.1;
- ridge.moveTo(0,base);
- for(let i=0;i<=28;i++){
-  const x=trackLength*i/28;
-  const peak=1.8+layer*1.4+rnd(currentTrack.seed+i*17+layer*91)*2.1;
-  const wave=Math.sin(i*1.71+layer*.8)*.65;
-  ridge.lineTo(x,base+peak+wave);
- }
- ridge.lineTo(trackLength,base-1);
- ridge.lineTo(0,base-1);
- const mesh=new THREE.Mesh(
-  new THREE.ShapeGeometry(ridge,56),
-  new THREE.MeshStandardMaterial({color:layer===0?currentBiome.accent:0x52616b,roughness:1,side:THREE.DoubleSide})
- );
- mesh.position.z=-11-layer*4;
- world.add(mesh);
+// One distant mountain layer only. Avoid overlapping silhouette bands.
+const ridge=new THREE.Shape(),base=-1.4;
+ridge.moveTo(0,base);
+for(let i=0;i<=28;i++){
+ const x=trackLength*i/28;
+ const peak=1.8+rnd(currentTrack.seed+i*17)*2.1;
+ ridge.lineTo(x,base+peak+Math.sin(i*1.71)*.65);
 }
+ridge.lineTo(trackLength,base-1);ridge.lineTo(0,base-1);
+const mountain=new THREE.Mesh(new THREE.ShapeGeometry(ridge,56),
+ new THREE.MeshStandardMaterial({color:0x52616b,roughness:1,side:THREE.DoubleSide}));
+mountain.position.z=-11;world.add(mountain);
 // layered distant scenery
 for(let i=0;i<95;i++){const x=i*trackLength/90+(rnd(i+currentTrack.seed)-.5)*3,y=terrainHeight(x),z=-5-rnd(i+3)*5;let obj;const b=currentTrack.biome;if(b===0||b===2){obj=new THREE.Group();const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.12,.22,1.9,6),material(0x57402a));trunk.position.y=.95;obj.add(trunk);const crown=new THREE.Mesh(new THREE.ConeGeometry(.9,2.8,7),material(b===2?0x416b53:(i%2?0x28583b:0x397047)));crown.position.y=2.7;obj.add(crown);}else if(b===1||b===4||b===5){obj=new THREE.Mesh(new THREE.ConeGeometry(1.5+rnd(i)*1.4,2.4+rnd(i+2)*3,5),material(currentBiome.accent));}else{obj=new THREE.Group();const block=new THREE.Mesh(new THREE.BoxGeometry(2+rnd(i)*3,1.5+rnd(i)*4,1),material(currentBiome.accent));block.position.y=block.geometry.parameters.height/2;obj.add(block);if(b===3){const pipe=new THREE.Mesh(new THREE.CylinderGeometry(.12,.12,2.8,8),material(0x9a6b40,.4,.6));pipe.rotation.z=Math.PI/2;pipe.position.y=2.2;obj.add(pipe);}}obj.position.set(x,y+.3,z);obj.scale.setScalar(.7+rnd(i+9)*.8);world.add(obj);}
 // The riding line is intentionally clear: no logs, crates, rocks, tyres or roadblocks.
