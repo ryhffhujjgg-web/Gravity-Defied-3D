@@ -96,11 +96,19 @@ try {
   const terrainState = await page.evaluate(() => ({
     scaleY: window.__gdDiagnostics?.scaleY,
     playerY: window.__gdDiagnostics?.playerY(),
-    groundY: window.__gdDiagnostics?.terrainHeight(0)
+    rideY: window.__gdDiagnostics?.bikeRideHeight(0),
+    groundY: window.__gdDiagnostics?.terrainHeight(0),
+    wheelRadius: window.__gdDiagnostics?.wheelRadius,
+    terrainRange: Math.max(...Array.from({length: 100}, (_, i) =>
+      window.__gdDiagnostics.terrainHeight(i * window.__gdDiagnostics.trackLength() / 99))) -
+      Math.min(...Array.from({length: 100}, (_, i) =>
+      window.__gdDiagnostics.terrainHeight(i * window.__gdDiagnostics.trackLength() / 99)))
   }));
-  assert.equal(terrainState.scaleY, 0.04, "vertical terrain scale must match rendered track geometry");
-  assert.ok(Math.abs(terrainState.playerY - terrainState.groundY - 1.05) < 0.001,
-    "bike must spawn directly above the visible terrain, not in mid-air");
+  assert.equal(terrainState.scaleY, 0.26, "original level X/Y proportions must be preserved");
+  assert.ok(terrainState.terrainRange > 3, "the original track profile must retain visible hills and dips");
+  assert.ok(Math.abs(terrainState.playerY - terrainState.rideY) < 0.001,
+    "bike must spawn at wheel-radius clearance above the terrain");
+  assert.ok(terrainState.wheelRadius > 0.6, "wheel contact must use the actual tire radius");
 
   // A held gas control must affect speed, not merely change button styling.
   const gas = page.locator('[data-key="gas"]');
