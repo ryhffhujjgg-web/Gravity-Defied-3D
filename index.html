@@ -42,12 +42,11 @@
   });
   if(!window.THREE) await loadScript('https://cdnjs.cloudflare.com/ajax/libs/three.js/0.160.0/three.min.js');
   if(!window.THREE) await loadScript('https://unpkg.com/three@0.160.0/build/three.min.js');
-  if(!window.THREE){
+  const threeLoadFailed=!window.THREE;
+  if(threeLoadFailed){
     const panel=document.getElementById('menuPanel');
-    if(panel) panel.insertAdjacentHTML('afterbegin','<div style="padding:10px;margin-bottom:10px;border:1px solid #f06464;border-radius:10px;color:#ffd0d0">Не удалось загрузить 3D-библиотеку Three.js. Проверь доступ к CDN и обнови страницу.</div>');
-    const start=document.getElementById('start'),startMode=document.getElementById('startMode');
-    [start,startMode].forEach(button=>{if(button)button.onclick=()=>alert('Игра не может запуститься: Three.js не загрузилась.');});
-    return;
+    if(panel) panel.insertAdjacentHTML('afterbegin','<div id="threeLoadError" style="padding:10px;margin-bottom:10px;border:1px solid #f06464;border-radius:10px;color:#ffd0d0">Не загрузилась локальная 3D-библиотека Three.js. Меню и настройки доступны, запуск заезда покажет причину.</div>');
+    // Do not return here: menu controls must remain active even without the 3D engine.
   }
 
 const $=id=>document.getElementById(id),canvas=$('game'),screen=$('screen');
@@ -68,7 +67,7 @@ const MODES=[['career','Карьера','Проходи трассы, откры
 const DEFAULT={mode:'menu',track:0,bike:0,coins:0,unlocked:1,completed:[],best:{},medals:{},quality:'auto',difficulty:'normal',muted:false,music:false,gear:0,helmet:0,upgrades:{},selectedMode:'career'};
 let saveData={...DEFAULT};try{saveData={...DEFAULT,...JSON.parse(localStorage.getItem('gd_pitbike_full')||'{}')};saveData.medals=saveData.medals||{};saveData.best=saveData.best||{};saveData.upgrades=saveData.upgrades||{};saveData.track=Math.max(0,Math.min(29,Number(saveData.track)||0));saveData.unlocked=Math.max(1,Math.min(30,Number(saveData.unlocked)||1));}catch{}
 function save(){try{localStorage.setItem('gd_pitbike_full',JSON.stringify(saveData));}catch{toast('Не удалось сохранить прогресс');}}
-let renderer,scene,camera,world,bikeGroup,riderGroup,wheels=[],terrainLine=[],particles=[],weatherGroup,clock=new THREE.Clock(),audioCtx,engineOsc,engineGain,musicTimer,musicStep=0,sunLight;
+let renderer,scene,camera,world,bikeGroup,riderGroup,wheels=[],terrainLine=[],particles=[],weatherGroup,clock=window.THREE?new THREE.Clock():{getDelta:()=>0},audioCtx,engineOsc,engineGain,musicTimer,musicStep=0,sunLight;
 let physics={x:2,y:2, vx:0,vy:0,angle:0,av:0,spin:0,ground:false},trackLength=150,elapsed=0,score=0,airTime=0,combo=0,crashes=0,checkpointX=2,challengeLives=3,mode='menu',lastUi=0,toastTimer;
 let trackObstacles=[],trackRamps=[],trackObjects=[],crashState=null,suspensionState={front:0,rear:0},riderRig=null,trickState={airStart:0,rotation:0,flips:0,air:0,wheelie:0,points:0,labels:[]},weatherTime=0;
 const input={gas:false,brake:false,back:false,forward:false};let currentTrack=TRACKS[0],currentBiome=BIOMES[0],groundShape=[],raceWeather='Ясно';
@@ -232,7 +231,18 @@ weatherGroup=new THREE.Group();scene.add(weatherGroup);const count=saveData.qual
 }
 function resize(){if(!renderer)return;const w=Math.max(1,canvas.clientWidth),h=Math.max(1,canvas.clientHeight);renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();}
 function setBikeColor(){if(bikeGroup){scene.remove(bikeGroup);buildBike();}}
-function resetRace(){crashState=null;trackRamps.forEach(r=>r.used=false);trackObstacles.forEach(o=>o.hit=false);trackObjects.forEach(o=>{o.taken=false;if(o.mesh)o.mesh.visible=true;if(o.core)o.core.visible=true;});suspensionState={front:0,rear:0};trickState={airStart:0,rotation:0,flips:0,air:0,wheelie:0,points:0,labels:[]};weatherTime=0;const level=ORIGINAL_LEVELS[currentTrack.id],startX=(level.startX-level.points[0][0])*LEVEL_X_SCALE;physics={x:Math.max(0,startX),y:terrainHeight(Math.max(0,startX))+1.05,vx:0,vy:0,angle:0,av:0,spin:0,ground:false};elapsed=0;score=0;airTime=0;combo=0;crashes=0;checkpointX=physics.x;challengeLives=3;lastUi=0;}
+function resetRace(){
+ crashState=null;trackRamps.forEach(r=>r.used=false);trackObstacles.forEach(o=>o.hit=false);
+ trackObjects.forEach(o=>{o.taken=false;if(o.mesh)o.mesh.visible=true;if(o.core)o.core.visible=true;});
+ suspensionState={front:0,rear:0};trickState={airStart:0,rotation:0,flips:0,air:0,wheelie:0,points:0,labels:[]};weatherTime=0;
+ // In this coordinate system world X=0 is the level's declared startX. The former
+ // offset from points[0] spawned riders 55-104 world units into the track, often near the finish.
+ const startX=0;
+ physics={x:startX,y:terrainHeight(startX)+1.05,vx:0,vy:0,angle:0,av:0,spin:0,ground:false};
+ if(bikeGroup)bikeGroup.position.set(physics.x,physics.y,0);
+ if(camera){camera.position.set(physics.x+5,physics.y+6.2,23);camera.lookAt(physics.x+5,physics.y+1,0);}
+ elapsed=0;score=0;airTime=0;combo=0;crashes=0;checkpointX=physics.x;challengeLives=3;lastUi=0;
+}
 function startRace(){
  try{
   if(!renderer||!scene||!world||!camera)throw new Error('3D-сцена не инициализирована');
@@ -424,16 +434,22 @@ function frame(){requestAnimationFrame(frame);const dt=Math.min(clock.getDelta()
 // Build the complete menu before touching WebGL. Menu/settings remain usable even if graphics cannot start.
 renderModes();
 renderAll();
-try{
- init();
- buildWorld();
- resetRace();
- frame();
-}catch(e){
- console.error('Gravity Defied graphics initialization failed:',e);
+if(window.THREE){
+ try{
+  init();
+  buildWorld();
+  resetRace();
+  frame();
+ }catch(e){
+  console.error('Gravity Defied graphics initialization failed:',e);
+  let box=$('bootError');
+  if(!box){box=document.createElement('div');box.id='bootError';box.style.cssText='padding:10px;margin:10px 0;border:1px solid #f06464;border-radius:10px;color:#ffd0d0;font-size:12px;';$('menuPanel').prepend(box);}
+  box.textContent='3D-графика не запустилась: '+(e&&e.message?e.message:String(e))+' Меню и настройки продолжают работать.';
+ }
+}else{
  let box=$('bootError');
  if(!box){box=document.createElement('div');box.id='bootError';box.style.cssText='padding:10px;margin:10px 0;border:1px solid #f06464;border-radius:10px;color:#ffd0d0;font-size:12px;';$('menuPanel').prepend(box);}
- box.textContent='3D-графика не запустилась: '+(e&&e.message?e.message:String(e))+' Меню и настройки продолжают работать.';
+ box.textContent='3D-движок не загрузился. Меню доступно, но заезд без Three.js не может запуститься.';
 }
 
 })();
