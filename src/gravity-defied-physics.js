@@ -126,7 +126,7 @@ class GravityDefiedPhysics{
   const s=this.nodes.map(n=>n.states[this.index01]),front=s[1],rear=s[2],frame=s[0],rider=s[5];
   this.speed=real((front.field382+rear.field382)>>1);
   this.angle=Math.atan2(real(frame.x-rider.x),real(rider.y-frame.y));
-  const wheelSpan=maxAbs(front.x-rear.x,front.y-rear.y);
+  const dx=front.x-rear.x,dy=front.y-rear.y,wheelSpan=mul(dx,dx)+mul(dy,dy);
   if(this.field36||wheelSpan<983040||wheelSpan>4587520||Math.abs(this.angle)>2.9){this.crashed=true;if(this.onCrash)this.onCrash(this.snapshot());}
   return this.snapshot();
  }
