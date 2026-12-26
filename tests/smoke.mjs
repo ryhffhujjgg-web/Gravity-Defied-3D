@@ -105,7 +105,8 @@ try {
       window.__gdDiagnostics.terrainHeight(i * window.__gdDiagnostics.trackLength() / 99)))
   }));
   assert.equal(terrainState.scaleY, 0.04, "original Gravity Defied vertical scale must be preserved");
-  assert.ok(terrainState.terrainRange > 3, "the original track profile must retain visible hills and dips");
+  assert.ok(terrainState.terrainRange > 2.4 && terrainState.terrainRange < 2.7, "the first original level must retain its measured vertical profile");
+  assert.equal(await page.evaluate(() => window.__gdDiagnostics?.trackCount()), 1, "only the reference level must be selectable during prototype work");
   assert.ok(Math.abs(terrainState.playerY - terrainState.rideY) < 0.001,
     "bike must spawn at wheel-radius clearance above the terrain");
   assert.ok(terrainState.wheelRadius > 0.6, "wheel contact must use the actual tire radius");
