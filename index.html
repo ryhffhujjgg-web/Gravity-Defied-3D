@@ -24,7 +24,7 @@
 </div><div class="panel hidden" id="endPanel"><div class="kicker" id="endKicker">РЕЗУЛЬТАТ ЗАЕЗДА</div><div class="title" id="endTitle">ФИНИШ!</div><div class="desc" id="endDesc"></div><div class="row"><button id="retry" class="primary">ЕЩЁ РАЗ</button><button id="nextTrack" class="gold">СЛЕДУЮЩАЯ ТРАССА</button><button id="endMenu">В МЕНЮ</button></div></div></div><div id="toast"></div></div>
 <div id="controls"><button class="ctrl lean" data-key="back">↶ НАЗАД</button><button class="ctrl lean" data-key="forward">↷ ВПЕРЁД</button><button class="ctrl brake" data-key="brake">■ ТОРМОЗ</button><button class="ctrl gas" data-key="gas">▶ ГАЗ</button></div>
 </div>
-<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+<script src="./vendor/three.min.js"></script>
 <script>
 (async function bootGravityDefied(){
   const tabs=[...document.querySelectorAll('[data-tab]')];
@@ -421,7 +421,20 @@ $('exportSave').onclick=()=>{const blob=new Blob([JSON.stringify(saveData,null,2
 $('sound').onclick=()=>{saveData.muted=!saveData.muted;$('sound').textContent=saveData.muted?'ЗВУК: ВЫКЛ':'ЗВУК: ВКЛ';$('musicToggle').textContent='Музыка: '+(saveData.music?'вкл.':'выкл.');if(saveData.muted){if(engineGain&&audioCtx)engineGain.gain.setTargetAtTime(.0001,audioCtx.currentTime,.05);stopMusic();}else{audioInit();}save();};$('musicToggle').onclick=()=>{saveData.music=!saveData.music;$('musicToggle').textContent='Музыка: '+(saveData.music?'вкл.':'выкл.');if(saveData.music){audioInit();startMusic();}else stopMusic();save();toast('Музыка '+(saveData.music?'включена':'выключена'));};$('tuneReset').onclick=()=>{if(confirm('Сбросить улучшения выбранного мотоцикла?')){delete saveData.upgrades[saveData.bike];save();renderUpgrades();}};$('resetSave').onclick=()=>{if(confirm('Удалить весь игровой прогресс?')){localStorage.removeItem('gd_pitbike_full');location.reload();}};
 document.querySelectorAll('[data-key]').forEach(b=>{const k=b.dataset.key;const down=e=>{e.preventDefault();input[k]=true;b.classList.add('down');audioInit();};const up=e=>{input[k]=false;b.classList.remove('down');};b.addEventListener('pointerdown',down);['pointerup','pointercancel','pointerleave','lostpointercapture'].forEach(ev=>b.addEventListener(ev,up));});const keymap={ArrowRight:'gas',KeyD:'gas',ArrowLeft:'brake',KeyA:'brake',ArrowUp:'back',KeyW:'back',ArrowDown:'forward',KeyS:'forward'};window.addEventListener('keydown',e=>{if(keymap[e.code])input[keymap[e.code]]=true;});window.addEventListener('keyup',e=>{if(keymap[e.code])input[keymap[e.code]]=false;});window.addEventListener('blur',()=>{Object.keys(input).forEach(k=>input[k]=false);document.querySelectorAll('.ctrl').forEach(b=>b.classList.remove('down'));});document.addEventListener('visibilitychange',()=>{if(document.hidden){Object.keys(input).forEach(k=>input[k]=false);if(mode==='playing'){$('pause').click();}}});
 function frame(){requestAnimationFrame(frame);const dt=Math.min(clock.getDelta(),.035);update(dt);audioTick();render();}
-try{init();renderModes();renderAll();buildWorld();resetRace();frame();}catch(e){console.error(e);$('menuPanel').innerHTML=`<div class="title">Не удалось запустить 3D</div><p class="desc">Проверь интернет и поддержку WebGL. ${String(e.message)}</p>`;}
+// Build the complete menu before touching WebGL. Menu/settings remain usable even if graphics cannot start.
+renderModes();
+renderAll();
+try{
+ init();
+ buildWorld();
+ resetRace();
+ frame();
+}catch(e){
+ console.error('Gravity Defied graphics initialization failed:',e);
+ let box=$('bootError');
+ if(!box){box=document.createElement('div');box.id='bootError';box.style.cssText='padding:10px;margin:10px 0;border:1px solid #f06464;border-radius:10px;color:#ffd0d0;font-size:12px;';$('menuPanel').prepend(box);}
+ box.textContent='3D-графика не запустилась: '+(e&&e.message?e.message:String(e))+' Меню и настройки продолжают работать.';
+}
 
 })();
 </script></body></html>
