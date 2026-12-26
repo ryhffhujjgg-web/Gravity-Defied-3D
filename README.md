@@ -1,16 +1,51 @@
 # Gravity Defied 3D
 
-HTML5 / JavaScript / Three.js motorcycle trials game for Android.
+A browser-based motorcycle trials game built with HTML, JavaScript and Three.js. The project is designed to run on desktop browsers and Android phones.
 
-## Current base build
+## Project layout
 
-Upload `index.html` from the V10 build to the repository root to publish the current playable prototype. The next iteration (V11) should remove all track obstacles and increase the height and steepness of mountains and jumps while keeping every jump physically achievable.
+- `index.html` — menu, game loop, physics, bike model, controls and 30 imported track profiles.
+- `vendor/three.min.js` — local Three.js r160 build. The game does not depend on a CDN to load its 3D engine.
+- `.github/workflows/deploy-pages.yml` — browser smoke tests followed by GitHub Pages deployment.
+- `tests/smoke.mjs` — verifies that the engine loads, all menu tabs and settings respond, a race starts, and gas input changes speed.
+- `docs/ORIGINAL_GAME_PORT.md` — notes on the imported track data and coordinate mapping.
+
+## Play
+
+Open the published GitHub Pages site:
+
+https://ryhffhujjgg-web.github.io/Gravity-Defied-3D/
+
+The game includes 30 track profiles grouped into six environments. It saves career progress in browser local storage.
 
 ## Controls
 
-- Gas: right / D
-- Brake: left / A
-- Lean back: up / W
-- Lean forward: down / S
+- Gas: right arrow / D, or the green on-screen button.
+- Brake: left arrow / A, or the red on-screen button.
+- Lean back: up arrow / W, or the left on-screen button.
+- Lean forward: down arrow / S, or the right on-screen button.
 
-Touch controls are included for Android devices.
+## Run locally
+
+Serve the repository root over HTTP so that the local Three.js file is loaded correctly:
+
+```bash
+python -m http.server 8000
+```
+
+Then open http://localhost:8000/.
+
+## Browser smoke tests
+
+The deployment workflow runs a real Chromium smoke test before publishing. To run it locally:
+
+```bash
+mkdir -p _site
+cp index.html _site/index.html
+cp -R vendor _site/vendor
+npm install --no-save playwright@1.56.1
+npx playwright install chromium
+npm run test:smoke
+```
+
+The test checks menu navigation, quality and difficulty settings, race startup, and acceleration.
