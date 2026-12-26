@@ -109,6 +109,8 @@ try {
   assert.equal(await page.evaluate(() => window.__gdDiagnostics?.trackCount()), 1, "only the reference level must be selectable during prototype work");
   assert.equal(await page.evaluate(() => window.__gdDiagnostics?.cameraType()), "orthographic", "reference level must use a stable side-view camera");
   assert.equal(await page.evaluate(() => window.__gdDiagnostics?.cameraViewHeight), 17, "reference camera framing must use a fixed world-space height");
+  assert.equal(await page.evaluate(() => window.__gdDiagnostics?.instancedTreeCount()), 190, "forest trees must render in two instanced batches");
+  assert.equal(await page.evaluate(() => window.__gdDiagnostics?.mountainLayerCount()), 2, "reference scene must have exactly two distant mountain layers");
   assert.ok(Math.abs(terrainState.playerY - terrainState.rideY) < 0.001,
     "bike must spawn at wheel-radius clearance above the terrain");
   assert.ok(terrainState.wheelRadius > 0.6, "wheel contact must use the actual tire radius");
