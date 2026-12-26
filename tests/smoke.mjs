@@ -111,6 +111,8 @@ try {
   assert.equal(await page.evaluate(() => window.__gdDiagnostics?.cameraType()), "orthographic", "reference level must use a stable side-view camera");
   assert.equal(await page.evaluate(() => window.__gdDiagnostics?.cameraViewHeight), 17, "reference camera framing must use a fixed world-space height");
   assert.equal(await page.evaluate(() => window.__gdDiagnostics?.physicsStep), 1 / 120, "bike physics must run at a fixed 120 Hz step");
+  assert.equal(await page.evaluate(() => window.__gdDiagnostics?.bikeTreadInstanceCount()), 48, "both wheels must batch 24 tread blocks each");
+  assert.equal(await page.evaluate(() => window.__gdDiagnostics?.wheelSpokeBatchCount()), 2, "each wheel must use one batched spoke line");
   assert.equal(await page.evaluate(() => window.__gdDiagnostics?.instancedTreeCount()), 190, "forest trees must render in two instanced batches");
   assert.equal(await page.evaluate(() => window.__gdDiagnostics?.mountainLayerCount()), 2, "reference scene must have exactly two distant mountain layers");
   assert.equal(await page.evaluate(() => window.__gdDiagnostics?.terrainHasTexture()), true, "reference terrain must use its procedural dirt texture");
