@@ -66,18 +66,32 @@ class GravityDefiedPhysics{
  }
  _method35(){
   if(this.field35)return;
+  const rear=this.nodes[1].states[this.index01],front=this.nodes[2].states[this.index01];
+  let dx=rear.x-front.x,dy=rear.y-front.y,scale=maxAbs(dx,dy)||1;
+  dx=div(dx,scale);dy=div(dy,scale);
   if(this.input.gas&&this.field31>=-this.motoParam4)this.field31-=this.motoParam5;
   if(this.input.brake){
    this.field31=0;
    for(const i of [1,2]){const s=this.nodes[i].states[this.index01];s.field384=mul(s.field384,ONE-this.motoParam6);if(s.field384<6553)s.field384=0;}
   }
-  const p=(this.input.back?1:0)-(this.input.forward?1:0);
-  if(p&&((p<0&&this.field39<this.motoParam9)||(p>0&&this.field39>-this.motoParam9))){
-   const fade=clamp(div(this.motoParam9-abs(this.field39),this.motoParam9),0,ONE);
-   const amount=mul(this.motoParam8,fade)*p;
-   const a=this.nodes[4].states[this.index01],b=this.nodes[3].states[this.index01],c=this.nodes[5].states[this.index01];
-   a.field382-=amount;b.field382+=amount;c.field382-=amount;
-  }
+  const base=[11915,43690,11915,18724,18724,14563];
+  if(this.input.back){base[0]=18724;base[2]=10082;base[4]=14563;}
+  else if(this.input.forward){base[0]=18724;base[1]=26214;base[3]=14563;}
+  for(let i=0;i<6;i++)this.nodes[i].mass=mul(base[i],this.field14);
+  if(this.input.back||this.input.forward){
+   const fade=this.field39<0?clamp(div(this.motoParam9-abs(this.field39),this.motoParam9),0,ONE):ONE;
+   const strength=mul(this.motoParam8,fade);
+   const vx=mul(-dy,strength),vy=mul(dx,strength);
+   const sign=this.input.back? -1:1;
+   const n4=this.nodes[4].states[this.index01],n3=this.nodes[3].states[this.index01],n5=this.nodes[5].states[this.index01];
+   n4.field382-=vx*sign;n4.field383-=mul(dx,strength)*sign;
+   n3.field382+=vx*sign;n3.field383+=mul(dx,strength)*sign;
+   n5.field382-=vx*sign;n5.field383-=mul(dy,strength)*sign;
+   if(this.input.back)this.field37=Math.max(0,this.field37-(this.field37>32768?1638:3276));
+   else this.field37=Math.min(ONE,this.field37+(this.field37>32768?1638:3276));
+  }else if(this.field37<26214)this.field37=Math.min(26214,this.field37+3276);
+  else if(this.field37>39321)this.field37=Math.max(39321,this.field37-3276);
+  else this.field37=32768;
  }
  _method43(src,dst,time){
   for(let i=0;i<6;i++){const a=this.nodes[i].states[src],b=this.nodes[i].states[dst],massTime=mul(time,this.nodes[i].mass);
