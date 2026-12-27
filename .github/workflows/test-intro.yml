@@ -21,7 +21,8 @@ jobs:
       - name: Prepare site
         run: |
           mkdir -p _site
-          cp intro-preview-single.html _site/index.html
+          cp index.html _site/index.html
+          cp -R vendor _site/vendor
       - name: Install browser test runner
         run: npm install --no-save playwright@1.56.1
       - name: Install Chromium
@@ -29,7 +30,7 @@ jobs:
       - name: Run Intro browser smoke tests
         run: npm run test:smoke
       - name: Package phone preview
-        run: cd _site && zip -r ../intro-preview.zip index.html
+        run: cd _site && zip -r ../intro-preview.zip index.html vendor
       - name: Upload phone preview
         uses: actions/upload-artifact@v4
         with:
