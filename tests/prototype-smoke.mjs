@@ -34,6 +34,7 @@ try {
   const startupError = await page.locator("#error").textContent();
   assert.equal(await page.locator("#error").isVisible(), false, `prototype startup failed: ${startupError}`);
   await page.waitForFunction(() => document.querySelector("#speed")?.textContent?.includes("КМ/Ч"), null, { timeout: 5000 });
+  await page.waitForFunction(() => document.querySelector("#game-root")?.getAttribute("data-model-loaded") === "true", null, { timeout: 10000 });
   const throttle = page.locator('[data-control="throttle"]');
   await throttle.hover();
   await page.mouse.down();
@@ -41,11 +42,18 @@ try {
   await page.mouse.up();
   const speed = Number((await page.locator("#speed").textContent()).match(/\d+/)?.[0] || 0);
   assert.ok(speed > 0, "throttle must accelerate the motorcycle");
+  const brake = page.locator('[data-control="brake"]');
+  await brake.hover();
+  await page.mouse.down();
+  await page.waitForTimeout(500);
+  await page.mouse.up();
+  const brakedSpeed = Number((await page.locator("#speed").textContent()).match(/\d+/)?.[0] || 0);
+  assert.ok(brakedSpeed < speed, "brake must reduce motorcycle speed");
   assert.ok(await page.locator("#restart").count(), "restart control must be available");
   await page.locator("#restart").click();
   await page.waitForTimeout(120);
   const resetSpeed = Number((await page.locator("#speed").textContent()).match(/\d+/)?.[0] || 0);
-  assert.ok(resetSpeed < speed, "restart must reset the motorcycle speed");
+  assert.ok(resetSpeed < brakedSpeed, "restart must reset the motorcycle speed");
   assert.deepEqual(errors, [], `prototype must have no browser runtime errors: ${errors.join(" | ")}`);
   console.log("PROTOTYPE SMOKE TEST PASSED");
 } finally {
