@@ -79,3 +79,32 @@ The existing joystick can continue to provide steering/throttle. The BRAKE and B
 - Hidden gameplay controls stop blocking UI raycasts.
 - Landing event invocation is null-safe.
 - Brake force application was moved from Update to FixedUpdate to avoid frame-rate-dependent physics force application. It still uses the original bicycle braking curve and requires in-game tuning.
+
+
+## First modular motorcycle physics prototype
+
+A separate prototype implementation now exists under `Assets/Scripts/Motorcycle/`:
+
+- `MotorcycleController`: implements `IVehicle`, reads the existing input provider, tracks speed/acceleration/airtime and landing events, and coordinates the modules.
+- `MotorcycleDrive`: applies signed drive torque to the rear `WheelCollider`, with speed limiting and boost.
+- `MotorcycleBrakes`: distributes brake torque between front and rear wheels.
+- `MotorcycleSteering`: applies speed-sensitive steering to the front `WheelCollider`.
+- `MotorcycleBalance`: applies roll control torque around the chassis forward axis while grounded.
+- `MotorcycleSuspension`: configures front/rear `WheelCollider` spring and damper values.
+
+### Prototype assembly requirements
+
+This is a reusable physics prototype, not yet attached to a production level or a motorcycle prefab. To assemble it in a test scene:
+
+1. Create a motorcycle chassis GameObject with a Rigidbody and suitable collision geometry.
+2. Add front and rear WheelColliders at the actual wheel contact locations, with their local forward/up axes aligned to the chassis.
+3. Add `MotorcycleController`, `MotorcycleDrive`, `MotorcycleBrakes`, `MotorcycleSteering`, `MotorcycleBalance`, and `MotorcycleSuspension` to the chassis.
+4. Assign the front/rear WheelCollider references in each module and the Rigidbody on the balance module.
+5. Set the chassis mass, wheel radius, suspension travel, center of mass, motor torque, brake torque, and steering values to match the chosen motorcycle model.
+6. Add wheel-mesh synchronization and rider visuals only after the physics chassis behaves predictably.
+
+The current input provider is still shared with the bicycle project and derives drive input from its joystick logic. The prototype therefore preserves the existing control source but does not yet provide a dedicated motorcycle control layout.
+
+### Validation limits
+
+The scripts have been added to the feature branch and reviewed as source. Unity compilation, WheelCollider behavior, balance tuning, a test-scene assembly, and Android runtime have not been verified. Treat all serialized tuning values as starting points, not final handling values.
