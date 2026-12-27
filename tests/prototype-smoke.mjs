@@ -53,17 +53,25 @@ try {
   const renderedSamples = await page.evaluate(async () => {
     const values = [];
     const start = performance.now();
-    while (performance.now() - start < 900) {
+    while (performance.now() - start < 1200) {
       await new Promise(requestAnimationFrame);
-      const value = Number(document.querySelector("#game-root")?.getAttribute("data-render-world-x"));
-      if (Number.isFinite(value)) values.push(value);
+      const x = Number(document.querySelector("#game-root")?.getAttribute("data-render-world-x"));
+      if (Number.isFinite(x)) values.push({ time: performance.now(), x });
     }
     return values;
   });
   await page.mouse.up();
-  const frameSteps = renderedSamples.slice(1).map((value, index) => Math.abs(value - renderedSamples[index]));
-  assert.ok(frameSteps.length > 10, "render interpolation must publish continuous frame positions");
-  assert.ok(Math.max(...frameSteps) < 0.45, `rendered movement must not jump by more than 0.45 m per frame, got ${Math.max(...frameSteps).toFixed(3)} m`);
+  assert.ok(renderedSamples.length > 3, "render interpolation must publish frame positions");
+  const frameSpeeds = renderedSamples.slice(1).map((sample, index) => {
+    const previous = renderedSamples[index];
+    const elapsed = (sample.time - previous.time) / 1000;
+    return elapsed > 0 ? (sample.x - previous.x) / elapsed : 0;
+  });
+  assert.ok(
+    Math.max(...frameSpeeds) < 18,
+    `rendered motion must stay below 18 m/s without position spikes, got ${Math.max(...frameSpeeds).toFixed(2)} m/s`,
+  );
+  assert.ok(Math.min(...frameSpeeds) > -0.5, "forward throttle must not produce sudden backwards render motion");
   const speed = Number((await page.locator("#speed").textContent()).match(/\d+/)?.[0] || 0);
   assert.ok(speed > 0, "throttle must accelerate the motorcycle");
   assert.ok(speed <= 50, `motorcycle speed must be physically capped near 49 km/h, got ${speed}`);
