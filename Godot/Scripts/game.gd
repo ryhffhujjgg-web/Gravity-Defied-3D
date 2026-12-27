@@ -74,9 +74,9 @@ func _apply_suspension(ray: RayCast3D) -> void:
     var distance := ray.global_position.distance_to(hit_point)
     var compression := clampf(SUSPENSION_REST - (distance - WHEEL_RADIUS), 0.0, SUSPENSION_REST)
     var local_point := bike.to_local(hit_point)
-    var point_velocity := bike.get_velocity_at_local_position(local_point)
+    var point_velocity: Vector3 = bike.get_velocity_at_local_position(local_point)
     var spring_force := compression * suspension_strength
-    var damping_force := point_velocity.dot(Vector3.UP) * suspension_damping
+    var damping_force: float = point_velocity.dot(Vector3.UP) * suspension_damping
     bike.apply_force(Vector3.UP * maxf(0.0, spring_force - damping_force), hit_point - bike.global_position)
 
 func _build_environment() -> void:
