@@ -18,32 +18,66 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  check-license:
+    name: Check Unity license configuration
+    runs-on: ubuntu-latest
+    outputs:
+      configured: ${{ steps.check.outputs.configured }}
+    steps:
+      - id: check
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+        run: |
+          if [ -n "$UNITY_LICENSE" ]; then
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  request-license:
+    name: Request Unity activation file
+    needs: check-license
+    if: ${{ needs.check-license.outputs.configured == 'false' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Generate activation request
+        id: request
+        uses: game-ci/unity-request-activation-file@v2
+      - name: Upload activation request
+        uses: actions/upload-artifact@v4
+        with:
+          name: Unity-Activation-Request
+          path: ${{ steps.request.outputs.filePath }}
+          if-no-files-found: error
+          retention-days: 7
+      - name: Explain next step
+        run: |
+          {
+            echo "## Unity license is not configured"
+            echo "An activation request file was generated and attached as the `Unity-Activation-Request` artifact."
+            echo "Download it from this workflow run. Follow the current GameCI Unity Personal activation instructions to obtain a valid .ulf license file, then add its contents as the repository Actions secret `UNITY_LICENSE`."
+            echo "The build also requires repository Actions secrets `UNITY_EMAIL` and `UNITY_PASSWORD` for Unity Personal reactivation. Add them directly in GitHub Settings; never send credentials in this chat or commit them to the repository."
+            echo ""
+            echo "If Unity no longer accepts manual Personal activation for this account, the remaining route is to activate Unity Hub on a supported desktop device once and export its .ulf file."
+          } >> "$GITHUB_STEP_SUMMARY"
+
   build:
     name: Build Android APK
+    needs: check-license
+    if: ${{ needs.check-license.outputs.configured == 'true' }}
     runs-on: ubuntu-latest
-    env:
-      UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
         with:
           lfs: false
 
-      - name: Explain missing Unity license
-        if: ${{ env.UNITY_LICENSE == '' }}
-        run: |
-          echo "::warning::UNITY_LICENSE secret is not configured. Unity cannot be launched in batch mode without a valid license."
-          {
-            echo "## Android build is waiting for a Unity Personal license"
-            echo "The source project is ready for CI, but no APK was produced because the repository does not yet contain a Unity license file."
-            echo ""
-            echo "Add a GitHub Actions repository secret named `UNITY_LICENSE` containing the Unity license XML, then rerun this workflow."
-            echo "Unity Personal is free for eligible users. Do not put account passwords or activation credentials in the repository."
-          } >> "$GITHUB_STEP_SUMMARY"
-
       - name: Build APK with Unity 2021.3.5f1
-        if: ${{ env.UNITY_LICENSE != '' }}
         uses: game-ci/unity-builder@v4
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
         with:
           unityVersion: 2021.3.5f1
           targetPlatform: Android
@@ -52,7 +86,7 @@ jobs:
           allowDirtyBuild: true
 
       - name: Upload APK
-        if: ${{ success() && env.UNITY_LICENSE != '' }}
+        if: ${{ success() }}
         uses: actions/upload-artifact@v4
         with:
           name: GravityDefied3D-Android-APK
