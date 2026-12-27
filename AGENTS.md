@@ -12,3 +12,7 @@ For any game-development task, load the `router` skill first and follow the skil
 - Verify with the project's available checks and, where possible, launch and play the actual browser build. Clearly distinguish tests that ran from checks that could not be performed.
 - Do not claim a build, playtest, or visual result was verified unless it was actually checked.
 - Do not publish, deploy, spend money, add paid services, or expose secrets without explicit approval.
+
+
+## Additional game-development roles and workflows
+This project also includes selected specialist definitions and workflow skills from Claude Code Game Studios in `.claude/agents/` and `.claude/skills/`. Use them as supporting role guidance, not as permission to alter the project's design or architecture. For major tasks, coordinate design, implementation, and QA roles, then verify the actual browser build. Do not assume multi-agent execution is available.
