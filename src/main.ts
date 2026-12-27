@@ -71,17 +71,28 @@ async function start(): Promise<void> {
     const observer = new ResizeObserver(resize);
     observer.observe(root);
 
+    const visualPosition = new THREE.Vector3();
+    const visualRotation = new THREE.Quaternion();
+    let visualReady = false;
+    const cameraTarget = new THREE.Vector3();
+    const cameraGoal = new THREE.Vector3();
     const loop = new GameLoop(
       (dt) => physics.step(dt,input.state),
       (_alpha,frameSeconds) => {
         const state=physics.getState();
-        bike.position.set(state.position.x,state.position.y,state.position.z);
-        bike.quaternion.set(state.rotation.x,state.rotation.y,state.rotation.z,state.rotation.w);
+        const physicalPosition = new THREE.Vector3(state.position.x,state.position.y,state.position.z);
+        const physicalRotation = new THREE.Quaternion(state.rotation.x,state.rotation.y,state.rotation.z,state.rotation.w);
+        if (!visualReady) { visualPosition.copy(physicalPosition); visualRotation.copy(physicalRotation); visualReady = true; }
+        const follow = 1 - Math.exp(-14 * Math.min(frameSeconds, 0.05));
+        visualPosition.lerp(physicalPosition, follow);
+        visualRotation.slerp(physicalRotation, follow);
+        bike.position.copy(visualPosition);
+        bike.quaternion.copy(visualRotation);
         wheels.forEach((wheel)=>{ wheel.rotation.y -= state.speed*frameSeconds/3.6/0.43; });
-        const target=new THREE.Vector3(state.position.x-0.25,state.position.y+0.2,state.position.z);
-        const cameraGoal=new THREE.Vector3(state.position.x-6.5,state.position.y+3.1,state.position.z+8.5);
-        camera.position.lerp(cameraGoal,1-Math.exp(-3.2*frameSeconds));
-        camera.lookAt(target);
+        cameraTarget.set(visualPosition.x+0.15,visualPosition.y+0.25,visualPosition.z);
+        cameraGoal.set(visualPosition.x-6.8,visualPosition.y+3.4,visualPosition.z+8.2);
+        camera.position.lerp(cameraGoal,1-Math.exp(-4.5*Math.min(frameSeconds,0.05)));
+        camera.lookAt(cameraTarget);
         speedHud.innerHTML=`${Math.round(state.speed)} <small>КМ/Ч</small>`;
         statusHud.textContent=state.crashed?"ПАДЕНИЕ · НАЖМИ R ИЛИ ПЕРЕЗАПУСК":state.airborne?"В ПОЛЁТЕ · КОНТРОЛИРУЙ НАКЛОН":"MOUNTAIN PASS · ГАЗ / ТОРМОЗ / НАКЛОН";
         renderer.render(scene,camera);
