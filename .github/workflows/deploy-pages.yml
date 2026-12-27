@@ -2,7 +2,7 @@ name: Deploy web game to GitHub Pages
 
 on:
   push:
-    branches: [main]
+    branches: [main, dec25-original-prototype]
   workflow_dispatch:
 
 permissions:
