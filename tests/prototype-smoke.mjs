@@ -63,7 +63,7 @@ try {
   await page.locator("#restart").click();
   await page.waitForFunction(() => {
     const value = document.querySelector("#speed")?.textContent || "";
-    return Number(value.match(/\\d+/)?.[0] || 0) <= 1;
+    return Number(value.match(/\d+/)?.[0] || 0) <= 1;
   }, null, { timeout: 2000 });
   await page.setViewportSize({ width: 390, height: 844 });
   assert.ok(await page.locator("#controls").isVisible(), "mobile controls must remain visible in portrait");
