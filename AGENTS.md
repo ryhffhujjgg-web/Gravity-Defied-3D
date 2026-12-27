@@ -1,0 +1,14 @@
+# Agent instructions
+
+## Game-development skills
+For any game-development task, load the `router` skill first and follow the skill it points to. For a complete game build or a clearly requested multi-pass improvement cycle, use `game-loop` as directed by the router.
+
+## Project safeguards
+- Work only on the branch explicitly selected for the task. Do not modify `main` unless the user explicitly requests it.
+- This is an existing browser game. Preserve its current HTML/JavaScript architecture and dependencies; do not migrate engines or introduce a framework without explicit approval.
+- Before editing, inspect the current implementation and identify the exact files and behavior involved. Preserve unrelated work.
+- Do not replace original level/track data with generated or smoothed substitutes. Do not change the visual direction, camera, terrain profile, controls, or game feel unless the user explicitly asks for that specific change.
+- Prefer focused, reversible changes. Keep the last known-good version recoverable.
+- Verify with the project's available checks and, where possible, launch and play the actual browser build. Clearly distinguish tests that ran from checks that could not be performed.
+- Do not claim a build, playtest, or visual result was verified unless it was actually checked.
+- Do not publish, deploy, spend money, add paid services, or expose secrets without explicit approval.
