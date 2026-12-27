@@ -29,7 +29,7 @@ jobs:
       - name: Run Intro browser smoke tests
         run: npm run test:smoke
       - name: Package phone preview
-        run: cd _site && zip -r ../intro-preview.zip index.html vendor
+        run: cd _site && zip -r ../intro-preview.zip index.html
       - name: Upload phone preview
         uses: actions/upload-artifact@v4
         with:
