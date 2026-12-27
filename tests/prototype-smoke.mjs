@@ -84,10 +84,21 @@ try {
   const brake = page.locator('[data-control="brake"]');
   await brake.hover();
   await page.mouse.down();
-  await page.waitForTimeout(500);
+  await page.waitForFunction(
+    () => document.querySelector("#game-root")?.getAttribute("data-brake-pressed") === "true",
+    null,
+    { timeout: 2000 },
+  );
+  const speedBeforeBrake = Math.abs(Number(await page.locator("#game-root").getAttribute("data-physics-speed-x")));
+  await page.waitForTimeout(700);
   await page.mouse.up();
+  const speedAfterBrake = Math.abs(Number(await page.locator("#game-root").getAttribute("data-physics-speed-x")));
   const brakedSpeed = Number((await page.locator("#speed").textContent()).match(/\d+/)?.[0] || 0);
-  assert.ok(brakedSpeed < speed, "brake must reduce motorcycle speed");
+  assert.ok(
+    speedAfterBrake < speedBeforeBrake - 0.25,
+    `brake input must reduce physical speed (brake pressed=true, ${speedBeforeBrake.toFixed(2)} -> ${speedAfterBrake.toFixed(2)} m/s)`,
+  );
+  assert.ok(brakedSpeed < speed, `brake must reduce HUD speed (${speed} -> ${brakedSpeed} km/h)`);
   const rootElement = page.locator("#game-root");
   const resetCountBefore = Number(await rootElement.getAttribute("data-reset-count") || 0);
   assert.ok(await page.locator("#restart").count(), "restart control must be available");
