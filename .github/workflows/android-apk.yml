@@ -1,0 +1,63 @@
+name: Android APK
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'Assets/**'
+      - 'Packages/**'
+      - 'ProjectSettings/**'
+      - '.github/workflows/android-apk.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-apk-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build Android APK
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          lfs: false
+
+      - name: Explain missing Unity license
+        if: ${{ env.UNITY_LICENSE == '' }}
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+        run: |
+          echo "::warning::UNITY_LICENSE secret is not configured. Unity cannot be launched in batch mode without a valid license."
+          {
+            echo "## Android build is waiting for a Unity Personal license"
+            echo "The source project is ready for CI, but no APK was produced because the repository does not yet contain a Unity license file."
+            echo ""
+            echo "Add a GitHub Actions repository secret named `UNITY_LICENSE` containing the Unity license XML, then rerun this workflow."
+            echo "Unity Personal is free for eligible users. Do not put account passwords or activation credentials in the repository."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Build APK with Unity 2021.3.5f1
+        if: ${{ env.UNITY_LICENSE != '' }}
+        uses: game-ci/unity-builder@v4
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+        with:
+          unityVersion: 2021.3.5f1
+          targetPlatform: Android
+          buildMethod: GravityDefiedAndroidBuild.PerformAndroidBuild
+          projectPath: .
+          allowDirtyBuild: true
+
+      - name: Upload APK
+        if: ${{ success() && env.UNITY_LICENSE != '' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: GravityDefied3D-Android-APK
+          path: Build/Android/GravityDefied3D.apk
+          if-no-files-found: error
+          retention-days: 14
