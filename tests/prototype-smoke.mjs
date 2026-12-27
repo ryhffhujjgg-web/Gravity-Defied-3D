@@ -1,0 +1,46 @@
+import assert from "node:assert/strict";
+import { createServer } from "node:http";
+import { readFile, stat } from "node:fs/promises";
+import { extname, resolve, sep } from "node:path";
+import { chromium } from "playwright";
+
+const root = resolve("_site");
+const mime = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".wasm": "application/wasm" };
+const server = createServer(async (req, res) => {
+  try {
+    const pathname = decodeURIComponent(new URL(req.url, "http://127.0.0.1").pathname);
+    const filePath = resolve(root, "." + pathname);
+    if (filePath !== root && !filePath.startsWith(root + sep)) return res.writeHead(403).end();
+    const file = (await stat(filePath)).isDirectory() ? resolve(filePath, "index.html") : filePath;
+    res.writeHead(200, { "content-type": mime[extname(file)] || "application/octet-stream" });
+    res.end(await readFile(file));
+  } catch { res.writeHead(404).end("Not found"); }
+});
+
+let browser;
+const errors = [];
+try {
+  await new Promise((resolveListen, reject) => {
+    server.once("error", reject);
+    server.listen(4174, "127.0.0.1", resolveListen);
+  });
+  browser = await chromium.launch({ headless: true, args: ["--enable-webgl", "--enable-unsafe-swiftshader", "--use-gl=angle", "--use-angle=swiftshader", "--ignore-gpu-blocklist"] });
+  const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+  page.on("pageerror", (e) => errors.push(e.message));
+  page.on("console", (m) => { if (m.type() === "error") errors.push(m.text()); });
+  const response = await page.goto("http://127.0.0.1:4174/prototype.html", { waitUntil: "networkidle" });
+  assert.equal(response.status(), 200);
+  await page.waitForSelector("#loading[hidden]", { timeout: 15000 });
+  await page.waitForFunction(() => document.querySelector("#speed")?.textContent?.includes("КМ/Ч"), null, { timeout: 5000 });
+  const throttle = page.locator('[data-control="throttle"]');
+  await throttle.dispatchEvent("pointerdown", { pointerId: 1, pointerType: "touch", isPrimary: true, button: 0 });
+  await page.waitForTimeout(900);
+  await throttle.dispatchEvent("pointerup", { pointerId: 1, pointerType: "touch", isPrimary: true, button: 0 });
+  const speed = Number((await page.locator("#speed").textContent()).match(/\d+/)?.[0] || 0);
+  assert.ok(speed > 0, "throttle must accelerate the motorcycle");
+  assert.deepEqual(errors, [], "prototype must have no browser runtime errors");
+  console.log("PROTOTYPE SMOKE TEST PASSED");
+} finally {
+  if (browser) await browser.close();
+  await new Promise((done) => server.close(done));
+}
