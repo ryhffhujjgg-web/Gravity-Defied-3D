@@ -59,11 +59,6 @@ jobs:
           cp -a templates/templates/. ~/.local/share/godot/export_templates/4.4.1.stable/
           echo "ANDROID_HOME=$ANDROID_HOME" >> "$GITHUB_ENV"
           echo "JAVA_HOME=$JAVA_HOME" >> "$GITHUB_ENV"
-      - name: Install Godot Android build template
-        run: |
-          set -euo pipefail
-          ./godot-bin/Godot_v4.4.1-stable_linux.x86_64 --headless --editor --path Godot --install-android-build-template
-          test -d Godot/android/build
       - name: Export Android APK
         run: |
           set -euo pipefail
