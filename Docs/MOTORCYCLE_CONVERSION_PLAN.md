@@ -27,8 +27,8 @@ This is a useful separation point: retain the gameplay-facing contract while rep
 Keep `IBikeInputProvider` as the source of player intent for now. Normalize its output into a vehicle-neutral command structure:
 
 - steer: -1..1
-- throttle: 0..1
-- brake: 0..1 (not a boolean)
+- drive input: -1..1 in the legacy bicycle adapter; motorcycle implementation should map this to throttle and optional reverse
+- brake: 0..1 (not a boolean; current touch button maps to 0 or 1)
 - clutch: 0..1 (optional)
 - lean: -1..1
 - boost: boolean
