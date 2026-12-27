@@ -218,6 +218,10 @@ export class MotorcyclePhysics {
     this.crashTimer = 0;
   }
 
+  getLongitudinalSpeed(): number {
+    return this.longitudinalSpeed;
+  }
+
   getState(): MotorcycleState {
     const position = this.chassis.translation();
     const rotation = this.chassis.rotation();
