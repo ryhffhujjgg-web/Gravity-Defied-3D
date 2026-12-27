@@ -19,7 +19,8 @@ This is a useful separation point: retain the gameplay-facing contract while rep
 - **MotorcycleSuspension**: spring/damper tuning and travel limits, independent for front and rear.
 - **MotorcycleRider**: rider pose, lean, impact, dismount, and recovery. This must not drive the vehicle's wheel physics.
 - **MotorcycleAudio**: engine RPM/load, tire contact, wind, brake, landing, and crash effects.
-- **IBicycle compatibility adapter**: temporary adapter exposing the existing `IBicycle` interface so the current HUD, checkpoints, and effects can keep working during migration. Rename the interface only after all serialized scene dependencies have been migrated.
+- **IVehicle**: vehicle-neutral gameplay contract for HUD, checkpoints, and effects.
+- **IBicycle compatibility interface**: now extends `IVehicle`, preserving the current bicycle controller and existing callers while allowing a future motorcycle controller to implement `IVehicle` directly.
 
 ## Input contract
 
@@ -63,6 +64,13 @@ The existing joystick can continue to provide steering/throttle. The BRAKE and B
 - Do not change the existing `IBicycle` contract until all consumers and scene references are accounted for.
 - Do not claim a motorcycle conversion is playable until a Unity build runs and the APK is tested on an Android device.
 - The current project has missing imported FBX files from the third-party Skybox Extended Demo folder. Audit those references before reusing that content.
+
+## Vehicle-neutral foundation added in the current branch
+
+- Added `Gameplay.IVehicle` with the existing gameplay-facing speed, acceleration, torque, airborne, airtime, velocity, interaction and landing-event contract.
+- Kept `Gameplay.IBicycle` as an empty compatibility interface extending `IVehicle`, so `BicycleController` and existing scene references retain their type identity.
+- Added `VehicleInputCommand`, a normalized vehicle-neutral input value with steering, throttle, brake intensity and boost. The current bicycle controller converts the legacy `InputValues` at its input boundary.
+- Updated `BicycleAudio` to consume `IVehicle` instead of `IBicycle`, so the audio behavior can be reused by a motorcycle implementation without changing its gameplay-facing contract.
 
 ## Work completed in the current branch
 
