@@ -544,6 +544,8 @@ namespace SBPScripts
 
         private void ApplyCustomInput()
         {
+            _brakeRequested = false;
+
             if (WayPointSystem.recordingState == WayPointSystem.RecordingState.DoNothing || WayPointSystem.recordingState == WayPointSystem.RecordingState.Record)
             {
                 InputValues inputs = _inputProvider.GetCurrentInput(transform);
