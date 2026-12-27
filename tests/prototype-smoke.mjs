@@ -36,6 +36,8 @@ try {
   await page.waitForFunction(() => document.querySelector("#speed")?.textContent?.includes("КМ/Ч"), null, { timeout: 5000 });
   await page.waitForFunction(() => document.querySelector("#game-root")?.getAttribute("data-model-loaded") === "true", null, { timeout: 10000 });
   assert.equal(await page.locator("#game-root").getAttribute("data-wheel-count"), "2", "both motorcycle wheels must be present");
+  const initialWheelRotation = Number(await page.locator("#game-root").getAttribute("data-front-wheel-rotation"));
+  const initialWorldX = Number(await page.locator("#game-root").getAttribute("data-world-x"));
   const throttle = page.locator('[data-control="throttle"]');
   await throttle.hover();
   await page.mouse.down();
@@ -44,6 +46,12 @@ try {
   const speed = Number((await page.locator("#speed").textContent()).match(/\d+/)?.[0] || 0);
   assert.ok(speed > 0, "throttle must accelerate the motorcycle");
   assert.ok(speed <= 50, `motorcycle speed must be physically capped near 49 km/h, got ${speed}`);
+  const movedWorldX = Number(await page.locator("#game-root").getAttribute("data-world-x"));
+  const movedWheelRotation = Number(await page.locator("#game-root").getAttribute("data-front-wheel-rotation"));
+  assert.ok(movedWorldX > initialWorldX + 1, "motorcycle must advance along the mountain trail");
+  assert.ok(Math.abs(movedWheelRotation - initialWheelRotation) > 0.1, "front wheel must visibly rotate while moving");
+  const chassisY = Number(await page.locator("#game-root").getAttribute("data-world-y"));
+  assert.ok(chassisY > -2, `motorcycle chassis must remain above the terrain, got Y=${chassisY}`);
   const brake = page.locator('[data-control="brake"]');
   await brake.hover();
   await page.mouse.down();
