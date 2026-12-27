@@ -43,6 +43,7 @@ export class MotorcyclePhysics {
   readonly chassis: RAPIER.RigidBody;
   private airborne = true;
   private crashTimer = 0;
+  private longitudinalSpeed = 0;
 
   constructor() {
     this.world = new RAPIER.World({ x: 0, y: -9.81, z: 0 });
@@ -141,6 +142,7 @@ export class MotorcyclePhysics {
       : { x: 0, y: 1 };
     const tangent = { x: surfaceNormal.y, y: -surfaceNormal.x };
     const longitudinalSpeed = velocity.x * tangent.x + velocity.y * tangent.y;
+    this.longitudinalSpeed = longitudinalSpeed;
     const mass = this.chassis.mass();
     const gravityAlongTangent = -9.81 * tangent.y;
     const speedHeadroom = Math.max(0, Math.min(1, (MAX_SPEED - Math.max(0, longitudinalSpeed)) / 3));
@@ -182,13 +184,16 @@ export class MotorcyclePhysics {
     this.world.step();
 
     const nextVelocity = this.chassis.linvel();
-    if (Math.abs(nextVelocity.x) > MAX_SPEED) {
+    const nextLongitudinalSpeed = nextVelocity.x * tangent.x + nextVelocity.y * tangent.y;
+    if (nextLongitudinalSpeed > MAX_SPEED) {
+      const excess = nextLongitudinalSpeed - MAX_SPEED;
       this.chassis.setLinvel({
-        x: Math.sign(nextVelocity.x) * MAX_SPEED,
-        y: nextVelocity.y,
+        x: nextVelocity.x - tangent.x * excess,
+        y: nextVelocity.y - tangent.y * excess,
         z: nextVelocity.z,
       }, true);
     }
+    this.longitudinalSpeed = Math.min(nextLongitudinalSpeed, MAX_SPEED);
 
     const nextPosition = this.chassis.translation();
     const nextRotation = this.chassis.rotation();
@@ -209,6 +214,7 @@ export class MotorcyclePhysics {
     this.chassis.setLinvel({ x: 0, y: 0, z: 0 }, true);
     this.chassis.setAngvel({ x: 0, y: 0, z: 0 }, true);
     this.airborne = true;
+    this.longitudinalSpeed = 0;
     this.crashTimer = 0;
   }
 
@@ -219,7 +225,7 @@ export class MotorcyclePhysics {
     return {
       position: { x: position.x, y: position.y, z: position.z },
       rotation: { x: rotation.x, y: rotation.y, z: rotation.z, w: rotation.w },
-      speed: Math.hypot(velocity.x, velocity.y) * 3.6,
+      speed: Math.abs(this.longitudinalSpeed) * 3.6,
       airborne: this.airborne,
       crashed: this.crashTimer > 0.8,
     };
