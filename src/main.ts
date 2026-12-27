@@ -39,8 +39,6 @@ async function start(): Promise<void> {
     const gltf = await loader.loadAsync(assetUrl);
     const bike = gltf.scene;
     bike.name = "MotorcycleAndRider";
-    // The exported model uses Z-up; Blender's glTF exporter converts it to Three.js Y-up.
-    // Its wheel centers are at local Y=0.49, so lower the model to align them with the chassis suspension.
     bike.position.y = -0.91;
     bike.traverse((object) => {
       if (object instanceof THREE.Mesh) {
@@ -58,8 +56,16 @@ async function start(): Promise<void> {
 
     const input = new InputRouter(root);
     const spawnX = -72;
-    const spawn = () => ({ x: spawnX, y: mountainHeightAt(spawnX)+0.9, z: 0 });
-    const restart = () => physics.reset(spawn());
+    const spawn = () => ({ x: spawnX, y: mountainHeightAt(spawnX) + 0.9, z: 0 });
+    let resetCount = 0;
+    const restart = () => {
+      physics.reset(spawn());
+      const resetState = physics.getState();
+      resetCount += 1;
+      root.dataset.resetCount = String(resetCount);
+      root.dataset.resetWorldX = String(resetState.position.x);
+      root.dataset.resetSpeed = String(resetState.speed);
+    };
     root.addEventListener("game-restart", restart);
     const resize = (): void => {
       const width = Math.max(1, root.clientWidth);
@@ -77,40 +83,40 @@ async function start(): Promise<void> {
     const cameraTarget = new THREE.Vector3();
     const cameraGoal = new THREE.Vector3();
     const loop = new GameLoop(
-      (dt) => physics.step(dt,input.state),
-      (_alpha,frameSeconds) => {
-        const state=physics.getState();
-        const physicalPosition = new THREE.Vector3(state.position.x,state.position.y,state.position.z);
-        const physicalRotation = new THREE.Quaternion(state.rotation.x,state.rotation.y,state.rotation.z,state.rotation.w);
+      (dt) => physics.step(dt, input.state),
+      (_alpha, frameSeconds) => {
+        const state = physics.getState();
+        const physicalPosition = new THREE.Vector3(state.position.x, state.position.y, state.position.z);
+        const physicalRotation = new THREE.Quaternion(state.rotation.x, state.rotation.y, state.rotation.z, state.rotation.w);
         if (!visualReady) { visualPosition.copy(physicalPosition); visualRotation.copy(physicalRotation); visualReady = true; }
         const follow = 1 - Math.exp(-14 * Math.min(frameSeconds, 0.05));
         visualPosition.lerp(physicalPosition, follow);
         visualRotation.slerp(physicalRotation, follow);
         bike.position.copy(visualPosition);
         bike.quaternion.copy(visualRotation);
-        wheels.forEach((wheel)=>{ wheel.rotation.z -= state.speed*frameSeconds/3.6/0.505; });
+        wheels.forEach((wheel) => { wheel.rotation.z -= state.speed * frameSeconds / 3.6 / 0.505; });
         root.dataset.frontWheelRotation = String(wheels[1].rotation.z);
         root.dataset.worldX = String(state.position.x);
         root.dataset.worldY = String(state.position.y);
         root.dataset.airborne = String(state.airborne);
         root.dataset.crashed = String(state.crashed);
-        cameraTarget.set(visualPosition.x+0.15,visualPosition.y+0.25,visualPosition.z);
-        cameraGoal.set(visualPosition.x-6.8,visualPosition.y+3.4,visualPosition.z+8.2);
-        camera.position.lerp(cameraGoal,1-Math.exp(-4.5*Math.min(frameSeconds,0.05)));
+        cameraTarget.set(visualPosition.x + 0.15, visualPosition.y + 0.25, visualPosition.z);
+        cameraGoal.set(visualPosition.x - 6.8, visualPosition.y + 3.4, visualPosition.z + 8.2);
+        camera.position.lerp(cameraGoal, 1 - Math.exp(-4.5 * Math.min(frameSeconds, 0.05)));
         camera.lookAt(cameraTarget);
-        speedHud.innerHTML=`${Math.round(state.speed)} <small>КМ/Ч</small>`;
-        statusHud.textContent=state.crashed?"ПАДЕНИЕ · НАЖМИ R ИЛИ ПЕРЕЗАПУСК":state.airborne?"В ПОЛЁТЕ · КОНТРОЛИРУЙ НАКЛОН":"MOUNTAIN PASS · ГАЗ / ТОРМОЗ / НАКЛОН";
-        renderer.render(scene,camera);
+        speedHud.innerHTML = `${Math.round(state.speed)} <small>КМ/Ч</small>`;
+        statusHud.textContent = state.crashed ? "ПАДЕНИЕ · НАЖМИ R ИЛИ ПЕРЕЗАПУСК" : state.airborne ? "В ПОЛЁТЕ · КОНТРОЛИРУЙ НАКЛОН" : "MOUNTAIN PASS · ГАЗ / ТОРМОЗ / НАКЛОН";
+        renderer.render(scene, camera);
       },
     );
 
     physics.reset(spawn());
-    loading.hidden=true;
+    loading.hidden = true;
     loop.start();
 
-    window.addEventListener("pagehide",()=>{
+    window.addEventListener("pagehide", () => {
       loop.stop(); observer.disconnect(); input.dispose();
-      root.removeEventListener("game-restart",restart);
+      root.removeEventListener("game-restart", restart);
       level.dispose(); renderer.dispose(); physics.dispose();
       bike.traverse((object) => {
         if (object instanceof THREE.Mesh) {
@@ -124,12 +130,12 @@ async function start(): Promise<void> {
           });
         }
       });
-    },{once:true});
-  } catch(cause) {
+    }, { once: true });
+  } catch (cause) {
     console.error(cause);
-    loading.hidden=true;
-    error.hidden=false;
-    error.textContent=`Не удалось запустить 3D-прототип: ${cause instanceof Error?cause.message:String(cause)}`;
+    loading.hidden = true;
+    error.hidden = false;
+    error.textContent = `Не удалось запустить 3D-прототип: ${cause instanceof Error ? cause.message : String(cause)}`;
   }
 }
 void start();
