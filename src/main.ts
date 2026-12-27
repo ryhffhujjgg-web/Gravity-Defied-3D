@@ -139,6 +139,9 @@ async function start(): Promise<void> {
         root.dataset.worldX = String(state.position.x);
         root.dataset.renderWorldX = String(visualPosition.x);
         root.dataset.worldY = String(state.position.y);
+        root.dataset.brakePressed = String(input.state.brake);
+        root.dataset.throttlePressed = String(input.state.throttle);
+        root.dataset.physicsSpeedX = String(physics.chassis.linvel().x);
         root.dataset.airborne = String(state.airborne);
         root.dataset.crashed = String(state.crashed);
         root.dataset.lockedRoll = String(Math.abs(state.rotation.x) + Math.abs(state.rotation.y));
