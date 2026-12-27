@@ -30,7 +30,7 @@ try {
   page.on("console", (m) => { if (m.type() === "error") errors.push(m.text()); });
   const response = await page.goto("http://127.0.0.1:4174/prototype.html", { waitUntil: "networkidle" });
   assert.equal(response.status(), 200);
-  await page.waitForFunction(() => document.querySelector<HTMLElement>("#loading")?.hidden === true, null, { timeout: 15000 });
+  await page.waitForFunction(() => document.querySelector("#loading")?.hidden === true, null, { timeout: 15000 });
   const startupError = await page.locator("#error").textContent();
   assert.equal(await page.locator("#error").isVisible(), false, `prototype startup failed: ${startupError}`);
   await page.waitForFunction(() => document.querySelector("#speed")?.textContent?.includes("КМ/Ч"), null, { timeout: 5000 });
