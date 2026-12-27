@@ -42,7 +42,7 @@ try {
   assert.ok(await page.locator("#restart").count(), "restart control must be available");
   await page.locator("#restart").click();
   await page.waitForTimeout(120);
-  const resetSpeed = Number((await page.locator("#speed").textContent()).match(/\\d+/)?.[0] || 0);
+  const resetSpeed = Number((await page.locator("#speed").textContent()).match(/\d+/)?.[0] || 0);
   assert.ok(resetSpeed < speed, "restart must reset the motorcycle speed");
   assert.deepEqual(errors, [], "prototype must have no browser runtime errors");
   console.log("PROTOTYPE SMOKE TEST PASSED");
