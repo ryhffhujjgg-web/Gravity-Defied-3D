@@ -29,3 +29,11 @@ jobs:
         run: npx playwright install --with-deps chromium
       - name: Run Intro browser smoke tests
         run: npm run test:smoke
+      - name: Package phone preview
+        run: cd _site && zip -r ../intro-preview.zip index.html vendor
+      - name: Upload phone preview
+        uses: actions/upload-artifact@v4
+        with:
+          name: gravity-defied-intro-preview
+          path: intro-preview.zip
+          retention-days: 14
