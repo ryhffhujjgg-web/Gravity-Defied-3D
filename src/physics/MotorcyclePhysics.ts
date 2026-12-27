@@ -151,7 +151,7 @@ export class MotorcyclePhysics {
     // Approximate tire grip from the suspension's measured normal load.
     // This is a stable chassis-level model, not a separate wheel solver.
     const tractionLimit = this.airborne ? 0 : Math.max(0, totalNormalLoad * 1.15);
-    const driveForce = Math.min(requestedDrive, tractionLimit);
+    const driveForce = this.airborne ? requestedDrive : Math.min(requestedDrive, tractionLimit);
     const rollingDrag = longitudinalSpeed * (this.airborne ? 16 : 38);
 
     let brakingForce = 0;
