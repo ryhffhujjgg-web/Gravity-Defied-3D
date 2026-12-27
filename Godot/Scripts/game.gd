@@ -15,6 +15,7 @@ var rear_ray: RayCast3D
 var front_wheel: MeshInstance3D
 var rear_wheel: MeshInstance3D
 var touch_buttons: Array[Button] = []
+var held_actions: Dictionary = {}
 
 const WHEEL_RADIUS := 0.36
 const SUSPENSION_REST := 0.48
@@ -32,18 +33,19 @@ func _physics_process(delta: float) -> void:
     if not is_instance_valid(bike):
         return
 
-    var throttle := Input.get_action_strength("throttle")
-    var brake := Input.get_action_strength("brake")
-    var steer := Input.get_axis("steer_left", "steer_right")
-    var lean := Input.get_axis("lean_back", "lean_forward")
+    var throttle := maxf(Input.get_action_strength("throttle"), 1.0 if held_actions.get("throttle", false) else 0.0)
+    var brake := maxf(Input.get_action_strength("brake"), 1.0 if held_actions.get("brake", false) else 0.0)
+    var steer := maxf(Input.get_action_strength("steer_right"), 1.0 if held_actions.get("steer_right", false) else 0.0) - maxf(Input.get_action_strength("steer_left"), 1.0 if held_actions.get("steer_left", false) else 0.0)
+    var lean := maxf(Input.get_action_strength("lean_forward"), 1.0 if held_actions.get("lean_forward", false) else 0.0) - maxf(Input.get_action_strength("lean_back"), 1.0 if held_actions.get("lean_back", false) else 0.0)
     var forward := -bike.global_transform.basis.z
     var speed := bike.linear_velocity.length()
     var forward_speed := bike.linear_velocity.dot(forward)
 
-    if absf(forward_speed) < max_speed:
+    if throttle > 0.0 and absf(forward_speed) < max_speed:
         bike.apply_central_force(forward * throttle * engine_force)
-    if brake > 0.0:
+    if brake > 0.0 and absf(forward_speed) > 0.15:
         bike.apply_central_force(-forward * signf(forward_speed) * brake * brake_force)
+    bike.apply_central_force(-bike.linear_velocity * 24.0)
 
     _apply_suspension(front_ray)
     _apply_suspension(rear_ray)
@@ -310,6 +312,8 @@ func _build_touch_controls() -> void:
 func _add_touch_button(parent: CanvasLayer, caption: String, action: String, offset: Vector2, size: Vector2, color: Color) -> void:
     var button := Button.new()
     button.text = caption
+    button.focus_mode = Control.FOCUS_NONE
+    button.mouse_filter = Control.MOUSE_FILTER_STOP
     button.custom_minimum_size = size
     button.size = size
     button.anchor_left = 0.0 if offset.x >= 0.0 else 1.0
@@ -326,11 +330,13 @@ func _add_touch_button(parent: CanvasLayer, caption: String, action: String, off
     style.corner_radius_bottom_right = 18
     button.add_theme_stylebox_override("normal", style)
     button.add_theme_stylebox_override("pressed", style)
-    button.button_down.connect(func(): Input.action_press(action))
-    button.button_up.connect(func(): Input.action_release(action))
-    button.mouse_exited.connect(func():
-        if button.is_pressed():
-            Input.action_release(action)
+    button.button_down.connect(func():
+        held_actions[action] = true
+        Input.action_press(action)
+    )
+    button.button_up.connect(func():
+        held_actions[action] = false
+        Input.action_release(action)
     )
     parent.add_child(button)
     touch_buttons.append(button)
