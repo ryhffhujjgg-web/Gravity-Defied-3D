@@ -94,7 +94,7 @@ try {
     null,
     { timeout: 2000 },
   );
-  const speedBeforeBrake = Number(await page.locator("#game-root").getAttribute("data-physics-speed-x"));
+  const speedBeforeBrake = Number(await page.locator("#game-root").getAttribute("data-physics-speed-longitudinal"));
   await page.waitForTimeout(700);
   await page.mouse.up();
   const speedAfterBrake = Number(await page.locator("#game-root").getAttribute("data-physics-speed-x"));
