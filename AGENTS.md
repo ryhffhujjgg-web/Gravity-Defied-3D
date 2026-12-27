@@ -20,3 +20,12 @@ This project also includes selected specialist definitions and workflow skills f
 
 ## Pixel-art VFX skill
 When a task explicitly involves pixel-art visual effects, sprite animations, impact effects, particles, or sprite-sheet export, consult `.claude/skills/pixelfx/SKILL.md` before implementation. This skill is optional and must not be used to impose pixel-art styling on the existing game. Preserve the game's established visual direction unless the user explicitly requests pixel-art effects. Do not copy the full pixelfx library or add runtime dependencies unless needed for the requested task.
+
+
+## Sprite generation skill
+For explicit requests to create or edit character sprites, animation atlases, transparent sprite sheets, motion loops, props, or 2D scene assets, consult `.claude/skills/sprite-gen/SKILL.md` and its bundled reference docs. Use only relevant stages and preserve source identity, frame layout, transparency, and export metadata.
+
+- This is a browser-based motorcycle game. Do not introduce a new art style, replace rider/bike/track art, or alter gameplay assets unless explicitly requested.
+- Copying this skill does not install its separate Python CLI, runtime, credentials, or provider integrations. Verify these separately before claiming execution is available.
+- Never invoke paid API providers, cloud credits, subscriptions, or paid generation services without explicit approval after showing the cost. Prefer free/local workflows; otherwise explain the limitation.
+- aldegad/sprite-gen supplies one skill and no separate agent definitions. Do not claim its agents were installed.
