@@ -24,3 +24,9 @@ For requests involving pixel-art VFX, sprite animation, particles, or sprite-she
 For explicit sprite, animation-atlas, transparent-sheet, motion-loop, prop, or 2D scene-asset tasks, read `.claude/skills/sprite-gen/SKILL.md` and the relevant bundled docs. This skill does not change the game's art direction by default.
 
 The sprite-gen Python CLI and provider integrations are not installed merely by copying this skill. Verify the runtime before attempting execution. Do not use paid API providers, cloud credits, or subscriptions without explicit user approval after stating the cost. The source repository contains no separate agent definitions, so do not claim sprite-gen agents were installed.
+
+
+## Three.js game director and specialist skills
+For broad game-development tasks, begin with .claude/skills/threejs-game-director/SKILL.md. Let it route to relevant specialist skills in .claude/skills/threejs-*/ as each phase begins. Use gameplay-systems for mechanics and physics, aaa-graphics-builder for materials and lighting, aaa-vfx-builder for effects, game-ui-designer for interface, debug-profiler for runtime/performance issues, and qa-release for verification. Use 3d/image/audio generators only when the task needs them.
+
+Read AGENTS.md first. The current game is a browser-based Three.js project with an existing HTML/JavaScript architecture. The imported Vite/TypeScript starter is reference material only and must not replace the project without explicit approval. Preserve the December 25 art direction and original track data. Do not spend money or use paid provider APIs/cloud credits without explicit approval after disclosing costs. The upstream pack has ten skill definitions and agent metadata, not ten autonomous workers; do not claim parallel agents are running unless the environment starts them.
