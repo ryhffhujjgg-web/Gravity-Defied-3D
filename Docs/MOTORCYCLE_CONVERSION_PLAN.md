@@ -108,3 +108,23 @@ The current input provider is still shared with the bicycle project and derives 
 ### Validation limits
 
 The scripts have been added to the feature branch and reviewed as source. Unity compilation, WheelCollider behavior, balance tuning, a test-scene assembly, and Android runtime have not been verified. Treat all serialized tuning values as starting points, not final handling values.
+
+
+## Generated physics test scene
+
+An editor utility is available at `Assets/Editor/CreateMotorcyclePhysicsTestScene.cs`.
+
+When the project is opened in Unity Editor, run:
+
+`Gravity Defied 3D > Create Motorcycle Physics Test Scene`
+
+It creates `Assets/Scenes/MotorcyclePhysicsTest.unity` with a flat test floor, a low ramp, a primitive chassis, front/rear WheelColliders, placeholder wheel visuals, camera, light, and all motorcycle physics modules wired through serialized references. The scene uses a standalone keyboard input provider, so it does not require the main game's ServiceLocator.
+
+Test controls:
+- W / Up: throttle
+- S / Down: reverse
+- A / Left and D / Right: steering
+- Space: brake
+- Left Shift: boost
+
+The generator creates a local editor test scene when executed; the scene has not been generated or opened by this repository automation, and no Unity Editor execution is claimed.
