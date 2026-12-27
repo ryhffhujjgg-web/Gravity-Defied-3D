@@ -15,7 +15,7 @@ namespace Inputs
         public VehicleInputCommand(float steer, float throttle, float brake, bool boost)
         {
             Steer = ClampAxis(steer);
-            Throttle = ClampUnit(throttle);
+            Throttle = ClampAxis(throttle);
             Brake = ClampUnit(brake);
             Boost = boost;
         }
