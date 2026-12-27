@@ -49,3 +49,7 @@ npm run test:smoke
 ```
 
 The test checks menu navigation, quality and difficulty settings, race startup, and acceleration.
+
+## Validated Intro preview
+
+The `dec25-original-prototype` branch is the active development line for the recovered December 25 presentation. Its Intro browser QA runs against the actual game entry point plus the local Three.js runtime. The phone preview artifact is packaged with both `index.html` and `vendor/three.min.js`; do not open the HTML alone from a file manager.
