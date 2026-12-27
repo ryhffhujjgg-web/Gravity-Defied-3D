@@ -15,10 +15,12 @@ const WHEEL_CONTACTS = [
   { x: -0.76, y: -0.42, z: 0 },
   { x: 0.76, y: -0.42, z: 0 },
 ] as const;
-const SUSPENSION_REST = 0.505;
+const WHEEL_RADIUS = 0.505;
 const SUSPENSION_MAX = 0.76;
-const SPRING_RATE = 10400;
-const DAMPING_RATE = 900;
+const MAX_SUSPENSION_TRAVEL = 0.18;
+const SPRING_RATE = 9000;
+const DAMPING_RATE = 1050;
+const MAX_SUSPENSION_FORCE = 5200;
 const MAX_SPEED = 13.5;
 const FIXED_STEP = 1 / 120;
 
@@ -88,7 +90,10 @@ export class MotorcyclePhysics {
       if (!hit || hit.normal.y < 0.35 || hit.timeOfImpact > SUSPENSION_MAX) continue;
 
       groundedContacts += 1;
-      const compression = Math.max(0, SUSPENSION_REST - hit.timeOfImpact);
+      const compression = Math.min(
+        MAX_SUSPENSION_TRAVEL,
+        Math.max(0, WHEEL_RADIUS - hit.timeOfImpact),
+      );
       const contactPoint = {
         x: origin.x,
         y: origin.y - hit.timeOfImpact,
@@ -104,16 +109,18 @@ export class MotorcyclePhysics {
         y: velocity.y + angular.z * arm.x - angular.x * arm.z,
         z: velocity.z + angular.x * arm.y - angular.y * arm.x,
       };
-      const normalVelocity =
-        pointVelocity.x * hit.normal.x +
-        pointVelocity.y * hit.normal.y +
-        pointVelocity.z * hit.normal.z;
-      const supportForce = Math.max(0, compression * SPRING_RATE - normalVelocity * DAMPING_RATE);
+      // Compression is measured along the vertical suspension ray, so the spring
+      // and damper must push along that same axis. Applying force along each
+      // triangle's normal injects changing X impulses at mesh seams.
+      const supportForce = Math.min(
+        MAX_SUSPENSION_FORCE,
+        Math.max(0, compression * SPRING_RATE - pointVelocity.y * DAMPING_RATE),
+      );
       if (supportForce > 0) {
         this.chassis.applyImpulseAtPoint({
-          x: hit.normal.x * supportForce * dt,
-          y: hit.normal.y * supportForce * dt,
-          z: hit.normal.z * supportForce * dt,
+          x: 0,
+          y: supportForce * dt,
+          z: 0,
         }, contactPoint, true);
       }
     }
@@ -122,8 +129,11 @@ export class MotorcyclePhysics {
     this.airborne = groundedContacts === 0;
 
     const forwardSpeed = velocity.x;
-    const driveForce = throttle && Math.abs(forwardSpeed) < MAX_SPEED
-      ? (this.airborne ? 145 : 285)
+    // Taper engine force over the final 3 m/s instead of switching it abruptly
+    // at MAX_SPEED. This prevents a repeated accelerate/clamp/coast cycle.
+    const speedHeadroom = Math.max(0, Math.min(1, (MAX_SPEED - Math.max(0, forwardSpeed)) / 3));
+    const driveForce = throttle
+      ? (this.airborne ? 145 : 285) * speedHeadroom
       : 0;
     const brakingForce = brake ? Math.min(Math.abs(forwardSpeed) * 230, 1900) : 0;
     const rollingDrag = forwardSpeed * (this.airborne ? 16 : 38);
