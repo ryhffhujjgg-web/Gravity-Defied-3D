@@ -14,9 +14,7 @@ namespace Gameplay.Motorcycle
         [SerializeField] private MotorcycleBrakes _brakes;
         [SerializeField] private MotorcycleSteering _steering;
         [SerializeField] private MotorcycleBalance _balance;
-        [SerializeField] private MotorcycleSuspension _suspension;
-        [SerializeField] private Vector3 _centerOfMassOffset = new Vector3(0f, -0.35f, 0f);
-        [SerializeField, Min(0f)] private float _maximumSpeedKph = 110f;
+                [SerializeField] private Vector3 _centerOfMassOffset = new Vector3(0f, -0.35f, 0f);
 
         private Rigidbody _body;
         private IBikeInputProvider _inputProvider;
@@ -39,8 +37,7 @@ namespace Gameplay.Motorcycle
             if (_brakes == null) _brakes = GetComponent<MotorcycleBrakes>();
             if (_steering == null) _steering = GetComponent<MotorcycleSteering>();
             if (_balance == null) _balance = GetComponent<MotorcycleBalance>();
-            if (_suspension == null) _suspension = GetComponent<MotorcycleSuspension>();
-        }
+            if (_suspension == null)         }
 
         private void Update()
         {
@@ -74,7 +71,7 @@ namespace Gameplay.Motorcycle
             float speedKph = _body.velocity.magnitude * 3.6f;
             bool grounded = IsGrounded();
 
-            _drive?.Apply(_input.Throttle, _input.Boost);
+            _drive?.Apply(_input.Throttle * (1f - _input.Brake), _input.Boost && _input.Brake < 0.01f);
             _brakes?.Apply(_input.Brake);
             _steering?.Apply(_input.Steer, speedKph);
             _balance?.Apply(_input.Steer, speedKph, grounded);
