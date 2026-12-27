@@ -95,7 +95,18 @@ async function start(): Promise<void> {
       loop.stop(); observer.disconnect(); input.dispose();
       root.removeEventListener("game-restart",restart);
       level.dispose(); renderer.dispose(); physics.dispose();
-      frameMaterial.dispose(); darkMaterial.dispose(); whiteMaterial.dispose(); metalMaterial.dispose(); suit.dispose(); redArmor.dispose();
+      bike.traverse((object) => {
+        if (object instanceof THREE.Mesh) {
+          object.geometry.dispose();
+          const materials = Array.isArray(object.material) ? object.material : [object.material];
+          materials.forEach((material) => {
+            for (const value of Object.values(material)) {
+              if (value instanceof THREE.Texture) value.dispose();
+            }
+            material.dispose();
+          });
+        }
+      });
     },{once:true});
   } catch(cause) {
     console.error(cause);
