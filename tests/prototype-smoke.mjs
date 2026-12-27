@@ -30,7 +30,9 @@ try {
   page.on("console", (m) => { if (m.type() === "error") errors.push(m.text()); });
   const response = await page.goto("http://127.0.0.1:4174/prototype.html", { waitUntil: "networkidle" });
   assert.equal(response.status(), 200);
-  await page.waitForSelector("#loading[hidden]", { timeout: 15000 });
+  await page.waitForFunction(() => document.querySelector<HTMLElement>("#loading")?.hidden === true, null, { timeout: 15000 });
+  const startupError = await page.locator("#error").textContent();
+  assert.equal(await page.locator("#error").isVisible(), false, `prototype startup failed: ${startupError}`);
   await page.waitForFunction(() => document.querySelector("#speed")?.textContent?.includes("КМ/Ч"), null, { timeout: 5000 });
   const throttle = page.locator('[data-control="throttle"]');
   await throttle.hover();
@@ -44,7 +46,7 @@ try {
   await page.waitForTimeout(120);
   const resetSpeed = Number((await page.locator("#speed").textContent()).match(/\d+/)?.[0] || 0);
   assert.ok(resetSpeed < speed, "restart must reset the motorcycle speed");
-  assert.deepEqual(errors, [], "prototype must have no browser runtime errors");
+  assert.deepEqual(errors, [], `prototype must have no browser runtime errors: ${errors.join(" | ")}`);
   console.log("PROTOTYPE SMOKE TEST PASSED");
 } finally {
   if (browser) await browser.close();
