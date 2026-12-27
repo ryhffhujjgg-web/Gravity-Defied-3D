@@ -1,0 +1,22 @@
+name: Godot Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [godot-android-port]
+    paths:
+      - "Godot/**"
+      - ".github/workflows/godot-android.yml"
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate Godot project structure
+        run: |
+          test -f Godot/project.godot
+          test -f Godot/Scenes/Main.tscn
+          test -f Godot/Scripts/game.gd
+          grep -q 'run/main_scene' Godot/project.godot
+          echo "Godot project files are present."
