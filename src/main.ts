@@ -60,9 +60,9 @@ async function start(): Promise<void> {
       pivot.position.set(x,-0.42,0);
       bike.add(pivot);
       const tire = new THREE.Mesh(new THREE.TorusGeometry(0.43,0.095,14,40),darkMaterial);
-      tire.rotation.y=Math.PI/2; tire.castShadow=true; pivot.add(tire);
+      tire.castShadow=true; pivot.add(tire);
       const rim = new THREE.Mesh(new THREE.TorusGeometry(0.3,0.025,10,32),metalMaterial);
-      rim.rotation.y=Math.PI/2; pivot.add(rim);
+      pivot.add(rim);
       const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.075,0.075,0.25,16),metalMaterial);
       hub.rotation.x=Math.PI/2; pivot.add(hub);
       for(let i=0;i<12;i++){
