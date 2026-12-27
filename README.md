@@ -33,7 +33,7 @@ Open the Vite URL and navigate to /prototype.html for the new 3D prototype. The 
     cp -R vendor _site/vendor
     npm run test:smoke
 
-The smoke suite checks the retained game and the new 3D prototype. The prototype is currently an early vertical slice: mountain geometry, lighting, camera, touch input and a Rapier-powered chassis are present. Wheel suspension, tire forces, rider mass-shift simulation, animation, checkpoints, career progression and the final art pass are not yet implemented.
+`tests/prototype-smoke.mjs` checks the new 3D prototype: GLB asset loading, startup, acceleration, braking and restart. `tests/smoke.mjs` is a legacy regression suite for the retained root game and runs separately with `npm run test:smoke:legacy`. The prototype currently has a Rapier chassis with two raycast suspension contacts. It is not a full multi-body motorcycle simulation; tire slip, independent wheel bodies, rider mass-shift animation, checkpoints and career progression remain future work.
 
 ## Development principles
 
