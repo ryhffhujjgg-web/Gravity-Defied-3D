@@ -105,6 +105,10 @@ try {
     Math.abs(speedAfterBrake) < Math.abs(speedBeforeBrake) - 0.25,
     `brake input must reduce physical speed (signed ${speedBeforeBrake.toFixed(2)} -> ${speedAfterBrake.toFixed(2)} m/s; throttle=${throttleStillPressed}, brake=${brakeStillPressed})`,
   );
+  assert.ok(
+    Math.sign(speedAfterBrake) === Math.sign(speedBeforeBrake) || Math.abs(speedAfterBrake) < 0.15,
+    `braking must not reverse the motorcycle (signed ${speedBeforeBrake.toFixed(2)} -> ${speedAfterBrake.toFixed(2)} m/s)`,
+  );
   assert.ok(brakedSpeed < speed, `brake must reduce HUD speed (${speed} -> ${brakedSpeed} km/h)`);
   const rootElement = page.locator("#game-root");
   const resetCountBefore = Number(await rootElement.getAttribute("data-reset-count") || 0);
