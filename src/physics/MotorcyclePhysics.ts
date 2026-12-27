@@ -9,16 +9,16 @@ export interface MotorcycleState {
   crashed: boolean;
 }
 
+// Suspension probes originate at the actual wheel hubs (GLB wheel center Y=.49,
+// visual root offset=-.91). One probe per wheel avoids four-point false grounding.
 const WHEEL_CONTACTS = [
-  { x: -0.76, y: -0.08, z: -0.16 },
-  { x: -0.76, y: -0.08, z: 0.16 },
-  { x: 0.76, y: -0.08, z: -0.16 },
-  { x: 0.76, y: -0.08, z: 0.16 },
+  { x: -0.76, y: -0.42, z: 0 },
+  { x: 0.76, y: -0.42, z: 0 },
 ] as const;
-const SUSPENSION_REST = 0.82;
-const SUSPENSION_MAX = 1.12;
-const SPRING_RATE = 5200;
-const DAMPING_RATE = 620;
+const SUSPENSION_REST = 0.505;
+const SUSPENSION_MAX = 0.76;
+const SPRING_RATE = 10400;
+const DAMPING_RATE = 900;
 const MAX_SPEED = 13.5;
 const FIXED_STEP = 1 / 120;
 
@@ -82,7 +82,7 @@ export class MotorcyclePhysics {
       const hit = this.world.castRayAndGetNormal(
         ray, SUSPENSION_MAX, true, undefined, undefined, undefined, this.chassis,
       );
-      if (!hit || hit.normal.y < 0.45 || hit.timeOfImpact > SUSPENSION_REST + 0.12) continue;
+      if (!hit || hit.normal.y < 0.35 || hit.timeOfImpact > SUSPENSION_MAX) continue;
 
       groundedContacts += 1;
       const compression = Math.max(0, SUSPENSION_REST - hit.timeOfImpact);
@@ -114,7 +114,9 @@ export class MotorcyclePhysics {
         }, contactPoint, true);
       }
     }
-    this.airborne = groundedContacts < 2;
+    // Either wheel touching terrain means the bike is not in free flight.
+    // Requiring both wheels made the status flicker on crests and uneven slopes.
+    this.airborne = groundedContacts === 0;
 
     const forwardSpeed = velocity.x;
     const driveForce = throttle && Math.abs(forwardSpeed) < MAX_SPEED
