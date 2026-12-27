@@ -176,6 +176,7 @@ namespace SBPScripts
         private float _lastSpeed;
         private float _currentSpeed;
         private bool _isPaused;
+        private bool _brakeRequested;
         private float _airTimeSeconds;
         private bool _lastFrameAirborne;
         public event Action Landed;
@@ -254,7 +255,8 @@ namespace SBPScripts
             {
                 _airTimeSeconds = 0;
             }
-            if(_lastFrameAirborne && !isAirborne) Landed.Invoke();
+            // A landing can occur before any listener has subscribed.
+            if (_lastFrameAirborne && !isAirborne) Landed?.Invoke();
             _lastFrameAirborne = isAirborne;
         }
 
@@ -270,6 +272,7 @@ namespace SBPScripts
 
             currentTopSpeed = CalculateCurrentTopSpeed(_isSprinting);
             ApplyAccelerationForces(_currentSpeed, !isAirborne && !isBunnyHopping);
+            ApplyBrakeForce();
             PositionCenterOfForce(stuntMode);
             RotateGearStars();
             UpdateVisuals(_currentSpeed);
@@ -405,6 +408,15 @@ namespace SBPScripts
                 _transform.rotation.eulerAngles.y + angle * SteerInput + oscillationSteerEffect, 0);
         }
 
+        private void ApplyBrakeForce()
+        {
+            if (!_brakeRequested || isMovingBackwards || isAirborne) return;
+
+            // Brake strength must not depend on throttle; braking at zero throttle is valid.
+            float brakeStrength = Mathf.Max(0f, _brakeMultiplier);
+            Rigidbody.AddForce(-_transform.forward * brakeStrength, ForceMode.Force);
+        }
+
         private void ApplyAccelerationForces(float currentSpeed, bool isGrounded)
         {
             if (currentSpeed < currentTopSpeed && rawAccelerationInput > 0)
@@ -533,21 +545,20 @@ namespace SBPScripts
 
         private void ApplyCustomInput()
         {
+            _brakeRequested = false;
+
             if (WayPointSystem.recordingState == WayPointSystem.RecordingState.DoNothing || WayPointSystem.recordingState == WayPointSystem.RecordingState.Record)
             {
-                InputValues inputs = _inputProvider.GetCurrentInput(transform);
-                
-                CustomInput(inputs.Steer, ref SteerInput, 5, 5, true);
-                CustomInput(inputs.Acceleration, ref AccelerationInput, 1, 1, true);
-                CustomInput(inputs.Steer, ref LeanInput, 1, 1, false);
-                CustomInput(inputs.Acceleration, ref rawAccelerationInput, 1, 1, true);
+                InputValues legacyInput = _inputProvider.GetCurrentInput(transform);
+                VehicleInputCommand input = VehicleInputCommand.FromBikeInput(legacyInput);
 
-                _isSprinting = inputs.SprintHit;
+                CustomInput(input.Steer, ref SteerInput, 5, 5, true);
+                CustomInput(input.Throttle, ref AccelerationInput, 1, 1, true);
+                CustomInput(input.Steer, ref LeanInput, 1, 1, false);
+                CustomInput(input.Throttle, ref rawAccelerationInput, 1, 1, true);
 
-                if (inputs.BrakesHit && isMovingBackwards == false && !isAirborne)
-                {
-                    Rigidbody.AddForce(-transform.forward * (accelerationCurve.Evaluate(AccelerationInput) * _brakeMultiplier * Time.deltaTime)); 
-                }
+                _isSprinting = input.Boost;
+                _brakeRequested = input.Brake > 0f;
                 
                 if (WayPointSystem.recordingState == WayPointSystem.RecordingState.Record)
                 {

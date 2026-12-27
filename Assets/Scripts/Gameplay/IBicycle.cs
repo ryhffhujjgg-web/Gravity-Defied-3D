@@ -1,24 +1,10 @@
-using System;
-using UnityEngine;
-
 namespace Gameplay
 {
-    public interface IBicycle
+    /// <summary>
+    /// Backward-compatible bicycle contract. New vehicle implementations should
+    /// implement IVehicle directly; existing bicycle consumers remain unchanged.
+    /// </summary>
+    public interface IBicycle : IVehicle
     {
-        public event Action Landed;
-        
-        public float GetCurrentSpeed();
-
-        public float GetAcceleration();
-
-        public float GetTorqueY();
-
-        public void SetInteractable(bool enabled);
-
-        public bool IsAirborne();
-
-        public float GetAirtimeSeconds();
-        
-        public Vector3 GetCurrentVelocity();
     }
 }

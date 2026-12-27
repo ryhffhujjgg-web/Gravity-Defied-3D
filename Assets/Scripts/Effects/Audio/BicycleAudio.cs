@@ -13,18 +13,18 @@ namespace Effects.Audio
         [SerializeField] private AudioSource _fallAudioSource;
         [SerializeField] private GameObject _bicycleGameobject;
         private AudioSource[] _audioSources;
-        private IBicycle _bicycle;
+        private IVehicle _vehicle;
 
         private void Awake()
         {
             _audioSources = transform.GetComponentsInChildren<AudioSource>();
-            _bicycle = _bicycleGameobject.GetComponent<IBicycle>();
+            _vehicle = _bicycleGameobject.GetComponent<IVehicle>();
         }
 
         private void Start()
         {
             ServiceLocator.Player.Died += OnPlayerDied;
-            _bicycle.Landed += OnPlayerLanded;
+            _vehicle.Landed += OnPlayerLanded;
             foreach (AudioSource audioSource in _audioSources)
             {
                 audioSource.volume = 0;
@@ -33,21 +33,21 @@ namespace Effects.Audio
 
         private void Update()
         {
-            if (_bicycle.IsAirborne())
+            if (_vehicle.IsAirborne())
             {
                 _tyresAudioSource.volume = 0f;
             }
             else
             {
-                _tyresAudioSource.volume = EaseFunctions.EaseInCirc(_bicycle.GetCurrentSpeed() / 20f);
+                _tyresAudioSource.volume = EaseFunctions.EaseInCirc(_vehicle.GetCurrentSpeed() / 20f);
             }
-            _windAudioSource.volume = EaseFunctions.InOutQuad((_bicycle.GetAirtimeSeconds() / 2f).Remap(0,1,0,0.5f));
+            _windAudioSource.volume = EaseFunctions.InOutQuad((_vehicle.GetAirtimeSeconds() / 2f).Remap(0,1,0,0.5f));
         }
 
         private void OnDestroy()
         {
             ServiceLocator.Player.Died -= OnPlayerDied;
-            _bicycle.Landed -= OnPlayerLanded;
+            _vehicle.Landed -= OnPlayerLanded;
         }
 
         private void OnPlayerDied()
@@ -57,9 +57,9 @@ namespace Effects.Audio
         
         private void OnPlayerLanded()
         {
-            if(_bicycle.IsAirborne() 
+            if(_vehicle.IsAirborne() 
                || _fallAudioSource.isPlaying
-               || Mathf.Abs(_bicycle.GetCurrentVelocity().y) > 0.5f) return;
+               || Mathf.Abs(_vehicle.GetCurrentVelocity().y) > 0.5f) return;
             _fallAudioSource.volume = 0.15f;
             _fallAudioSource.Play();
         }
