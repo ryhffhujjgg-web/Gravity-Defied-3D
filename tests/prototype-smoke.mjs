@@ -35,6 +35,7 @@ try {
   assert.equal(await page.locator("#error").isVisible(), false, `prototype startup failed: ${startupError}`);
   await page.waitForFunction(() => document.querySelector("#speed")?.textContent?.includes("КМ/Ч"), null, { timeout: 5000 });
   await page.waitForFunction(() => document.querySelector("#game-root")?.getAttribute("data-model-loaded") === "true", null, { timeout: 10000 });
+  assert.equal(await page.locator("#game-root").getAttribute("data-wheel-count"), "2", "both motorcycle wheels must be present");
   const throttle = page.locator('[data-control="throttle"]');
   await throttle.hover();
   await page.mouse.down();
@@ -54,6 +55,9 @@ try {
   await page.waitForTimeout(120);
   const resetSpeed = Number((await page.locator("#speed").textContent()).match(/\d+/)?.[0] || 0);
   assert.ok(resetSpeed < speed, "restart must reset the motorcycle speed");
+  await page.setViewportSize({ width: 390, height: 844 });
+  assert.ok(await page.locator("#controls").isVisible(), "mobile controls must remain visible in portrait");
+  assert.ok(await page.locator("#restart").isVisible(), "mobile restart control must remain visible in portrait");
   assert.deepEqual(errors, [], `prototype must have no browser runtime errors: ${errors.join(" | ")}`);
   console.log("PROTOTYPE SMOKE TEST PASSED");
 } finally {
