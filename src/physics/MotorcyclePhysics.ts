@@ -183,17 +183,36 @@ export class MotorcyclePhysics {
     this.world.timestep = FIXED_STEP;
     this.world.step();
 
-    const nextVelocity = this.chassis.linvel();
-    const nextLongitudinalSpeed = nextVelocity.x * tangent.x + nextVelocity.y * tangent.y;
+    let nextVelocity = this.chassis.linvel();
+    let nextLongitudinalSpeed = nextVelocity.x * tangent.x + nextVelocity.y * tangent.y;
+
+    // A brake command must never turn forward travel into reverse travel in
+    // one integration step. Remove only the longitudinal component that
+    // crossed zero; preserve the velocity normal to the terrain and lateral
+    // motion. This also prevents a steep triangle seam from injecting a
+    // reverse impulse while the brake is held.
+    if (brake && !this.airborne && Math.abs(longitudinalSpeed) > 0.08
+      && Math.sign(nextLongitudinalSpeed) !== Math.sign(longitudinalSpeed)) {
+      nextVelocity = {
+        x: nextVelocity.x - tangent.x * nextLongitudinalSpeed,
+        y: nextVelocity.y - tangent.y * nextLongitudinalSpeed,
+        z: nextVelocity.z,
+      };
+      this.chassis.setLinvel(nextVelocity, true);
+      nextLongitudinalSpeed = 0;
+    }
+
     if (nextLongitudinalSpeed > MAX_SPEED) {
       const excess = nextLongitudinalSpeed - MAX_SPEED;
-      this.chassis.setLinvel({
+      nextVelocity = {
         x: nextVelocity.x - tangent.x * excess,
         y: nextVelocity.y - tangent.y * excess,
         z: nextVelocity.z,
-      }, true);
+      };
+      this.chassis.setLinvel(nextVelocity, true);
+      nextLongitudinalSpeed = MAX_SPEED;
     }
-    this.longitudinalSpeed = Math.min(nextLongitudinalSpeed, MAX_SPEED);
+    this.longitudinalSpeed = nextLongitudinalSpeed;
 
     const nextPosition = this.chassis.translation();
     const nextRotation = this.chassis.rotation();
