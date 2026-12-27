@@ -96,8 +96,9 @@ try {
   );
   const speedBeforeBrake = Number(await page.locator("#game-root").getAttribute("data-physics-speed-longitudinal"));
   await page.waitForTimeout(700);
+  const speedAfterBrake = Number(await page.locator("#game-root").getAttribute("data-physics-speed-longitudinal"));
   await page.mouse.up();
-  const speedAfterBrake = Number(await page.locator("#game-root").getAttribute("data-physics-speed-x"));
+  assert.ok(Number.isFinite(speedBeforeBrake) && Number.isFinite(speedAfterBrake), "signed longitudinal speed diagnostics must be numeric");
   const throttleStillPressed = await page.locator("#game-root").getAttribute("data-throttle-pressed");
   const brakeStillPressed = await page.locator("#game-root").getAttribute("data-brake-pressed");
   const brakedSpeed = Number((await page.locator("#speed").textContent()).match(/\d+/)?.[0] || 0);
