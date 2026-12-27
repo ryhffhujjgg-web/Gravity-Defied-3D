@@ -43,7 +43,7 @@ try {
   await page.mouse.down();
   await page.waitForTimeout(3200);
   await page.mouse.up();
-  const speed = Number((await page.locator("#speed").textContent()).match(/\d+/)?.[0] || 0);
+  const speed = Number((await page.locator("#speed").textContent()).match(/\\d+/)?.[0] || 0);
   assert.ok(speed > 0, "throttle must accelerate the motorcycle");
   assert.ok(speed <= 50, `motorcycle speed must be physically capped near 49 km/h, got ${speed}`);
   const movedWorldX = Number(await page.locator("#game-root").getAttribute("data-world-x"));
@@ -57,16 +57,20 @@ try {
   await page.mouse.down();
   await page.waitForTimeout(500);
   await page.mouse.up();
-  const brakedSpeed = Number((await page.locator("#speed").textContent()).match(/\d+/)?.[0] || 0);
+  const brakedSpeed = Number((await page.locator("#speed").textContent()).match(/\\d+/)?.[0] || 0);
   assert.ok(brakedSpeed < speed, "brake must reduce motorcycle speed");
+  const rootElement = page.locator("#game-root");
+  const resetCountBefore = Number(await rootElement.getAttribute("data-reset-count") || 0);
   assert.ok(await page.locator("#restart").count(), "restart control must be available");
   await page.locator("#restart").click();
-  await page.waitForFunction(() => {
+  await page.waitForFunction((previousCount) => {
     const root = document.querySelector("#game-root");
-    const x = Number(root?.getAttribute("data-world-x"));
-    const speed = document.querySelector("#speed")?.textContent || "";
-    return Number.isFinite(x) && Math.abs(x - (-72)) < 0.5 && Number(speed.match(/\d+/)?.[0] || 0) <= 1;
-  }, null, { timeout: 4000 });
+    return Number(root?.getAttribute("data-reset-count") || 0) > previousCount;
+  }, resetCountBefore, { timeout: 2000 });
+  const resetX = Number(await rootElement.getAttribute("data-reset-world-x"));
+  const resetSpeed = Number(await rootElement.getAttribute("data-reset-speed"));
+  assert.ok(Math.abs(resetX - (-72)) < 0.001, `restart must restore spawn X=-72, got ${resetX}`);
+  assert.ok(resetSpeed < 0.001, `restart must clear velocity, got ${resetSpeed} km/h`);
   await page.setViewportSize({ width: 390, height: 844 });
   assert.ok(await page.locator("#controls").isVisible(), "mobile controls must remain visible in portrait");
   assert.ok(await page.locator("#restart").isVisible(), "mobile restart control must remain visible in portrait");
