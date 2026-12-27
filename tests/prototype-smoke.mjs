@@ -94,16 +94,21 @@ try {
     null,
     { timeout: 2000 },
   );
-  const speedBeforeBrake = Number(await page.locator("#game-root").getAttribute("data-physics-speed-x"));
+  const speedBeforeBrake = Number(await page.locator("#game-root").getAttribute("data-physics-speed-longitudinal"));
   await page.waitForTimeout(700);
+  const speedAfterBrake = Number(await page.locator("#game-root").getAttribute("data-physics-speed-longitudinal"));
   await page.mouse.up();
-  const speedAfterBrake = Number(await page.locator("#game-root").getAttribute("data-physics-speed-x"));
+  assert.ok(Number.isFinite(speedBeforeBrake) && Number.isFinite(speedAfterBrake), "signed longitudinal speed diagnostics must be numeric");
   const throttleStillPressed = await page.locator("#game-root").getAttribute("data-throttle-pressed");
   const brakeStillPressed = await page.locator("#game-root").getAttribute("data-brake-pressed");
   const brakedSpeed = Number((await page.locator("#speed").textContent()).match(/\d+/)?.[0] || 0);
   assert.ok(
     Math.abs(speedAfterBrake) < Math.abs(speedBeforeBrake) - 0.25,
     `brake input must reduce physical speed (signed ${speedBeforeBrake.toFixed(2)} -> ${speedAfterBrake.toFixed(2)} m/s; throttle=${throttleStillPressed}, brake=${brakeStillPressed})`,
+  );
+  assert.ok(
+    Math.sign(speedAfterBrake) === Math.sign(speedBeforeBrake) || Math.abs(speedAfterBrake) < 0.15,
+    `braking must not reverse the motorcycle (signed ${speedBeforeBrake.toFixed(2)} -> ${speedAfterBrake.toFixed(2)} m/s)`,
   );
   assert.ok(brakedSpeed < speed, `brake must reduce HUD speed (${speed} -> ${brakedSpeed} km/h)`);
   const rootElement = page.locator("#game-root");

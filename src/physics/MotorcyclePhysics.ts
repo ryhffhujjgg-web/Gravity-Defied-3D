@@ -43,6 +43,7 @@ export class MotorcyclePhysics {
   readonly chassis: RAPIER.RigidBody;
   private airborne = true;
   private crashTimer = 0;
+  private longitudinalSpeed = 0;
 
   constructor() {
     this.world = new RAPIER.World({ x: 0, y: -9.81, z: 0 });
@@ -76,7 +77,8 @@ export class MotorcyclePhysics {
     const angular = this.chassis.angvel();
 
     let groundedContacts = 0;
-    let groundNormalX = 0;
+    let groundNormal = { x: 0, y: 0 };
+    let totalNormalLoad = 0;
     for (const local of WHEEL_CONTACTS) {
       const offset = rotateLocal(local, rotation);
       const origin = {
@@ -91,7 +93,8 @@ export class MotorcyclePhysics {
       if (!hit || hit.normal.y < 0.35 || hit.timeOfImpact > SUSPENSION_MAX) continue;
 
       groundedContacts += 1;
-      groundNormalX += hit.normal.x;
+      groundNormal.x += hit.normal.x;
+      groundNormal.y += hit.normal.y;
       const compression = Math.min(
         MAX_SUSPENSION_TRAVEL,
         Math.max(0, WHEEL_RADIUS - hit.timeOfImpact),
@@ -119,6 +122,7 @@ export class MotorcyclePhysics {
         Math.max(0, compression * SPRING_RATE - pointVelocity.y * DAMPING_RATE),
       );
       if (supportForce > 0) {
+        totalNormalLoad += supportForce * Math.max(0, hit.normal.y);
         this.chassis.applyImpulseAtPoint({
           x: 0,
           y: supportForce * dt,
@@ -130,27 +134,44 @@ export class MotorcyclePhysics {
     // Requiring both wheels made the status flicker on crests and uneven slopes.
     this.airborne = groundedContacts === 0;
 
-    const forwardSpeed = velocity.x;
-    // Taper engine force over the final 3 m/s instead of switching it abruptly
-    // at MAX_SPEED. This prevents a repeated accelerate/clamp/coast cycle.
-    const speedHeadroom = Math.max(0, Math.min(1, (MAX_SPEED - Math.max(0, forwardSpeed)) / 3));
-    const driveForce = throttle
-      ? (this.airborne ? 145 : 285) * speedHeadroom
-      : 0;
-    // Brakes must oppose motion, then hold against the downhill component of
-    // gravity once the bike is nearly stopped. A purely speed-proportional
-    // brake becomes zero at standstill and lets the bike roll backwards downhill.
-    const downhillDirection = Math.sign(groundedContacts > 0 ? groundNormalX / groundedContacts : 0);
-    const brakeDirection = Math.abs(forwardSpeed) > 0.15
-      ? Math.sign(forwardSpeed)
-      : downhillDirection;
-    const brakingForce = brake
-      ? Math.min(Math.max(700, Math.abs(forwardSpeed) * 230), 1900)
-      : 0;
-    const rollingDrag = forwardSpeed * (this.airborne ? 16 : 38);
+    // Terrain-aligned side-view dynamics: project speed and forces onto the
+    // local uphill tangent instead of assuming the track is horizontal.
+    const normalLength = Math.hypot(groundNormal.x, groundNormal.y);
+    const surfaceNormal = normalLength > 1e-5
+      ? { x: groundNormal.x / normalLength, y: groundNormal.y / normalLength }
+      : { x: 0, y: 1 };
+    const tangent = { x: surfaceNormal.y, y: -surfaceNormal.x };
+    const longitudinalSpeed = velocity.x * tangent.x + velocity.y * tangent.y;
+    this.longitudinalSpeed = longitudinalSpeed;
+    const mass = this.chassis.mass();
+    const gravityAlongTangent = -9.81 * tangent.y;
+    const speedHeadroom = Math.max(0, Math.min(1, (MAX_SPEED - Math.max(0, longitudinalSpeed)) / 3));
+    const requestedDrive = throttle ? (this.airborne ? 145 : 285) * speedHeadroom : 0;
+
+    // Approximate tire grip from the suspension's measured normal load.
+    // This is a stable chassis-level model, not a separate wheel solver.
+    const tractionLimit = this.airborne ? 0 : Math.max(0, totalNormalLoad * 1.15);
+    const driveForce = this.airborne ? requestedDrive : Math.min(requestedDrive, tractionLimit);
+    const rollingDrag = longitudinalSpeed * (this.airborne ? 16 : 38);
+
+    let brakingForce = 0;
+    if (brake && !this.airborne) {
+      if (Math.abs(longitudinalSpeed) > 0.08) {
+        // Cap braking impulse at the amount required to reach zero this step.
+        const stopForce = Math.abs(longitudinalSpeed) * mass / dt;
+        brakingForce = Math.min(mass * 5.5, stopForce, tractionLimit);
+      } else {
+        // At standstill, hold only against gravity along the local slope.
+        brakingForce = Math.min(Math.abs(gravityAlongTangent * mass), tractionLimit);
+      }
+    }
+    const brakeDirection = Math.abs(longitudinalSpeed) > 0.08
+      ? Math.sign(longitudinalSpeed)
+      : Math.sign(gravityAlongTangent);
+    const longitudinalForce = driveForce - brakeDirection * brakingForce - rollingDrag;
     this.chassis.addForce({
-      x: driveForce - brakeDirection * brakingForce - rollingDrag,
-      y: 0,
+      x: tangent.x * longitudinalForce,
+      y: tangent.y * longitudinalForce,
       z: -velocity.z * 95,
     }, true);
 
@@ -162,14 +183,36 @@ export class MotorcyclePhysics {
     this.world.timestep = FIXED_STEP;
     this.world.step();
 
-    const nextVelocity = this.chassis.linvel();
-    if (Math.abs(nextVelocity.x) > MAX_SPEED) {
-      this.chassis.setLinvel({
-        x: Math.sign(nextVelocity.x) * MAX_SPEED,
-        y: nextVelocity.y,
+    let nextVelocity = this.chassis.linvel();
+    let nextLongitudinalSpeed = nextVelocity.x * tangent.x + nextVelocity.y * tangent.y;
+
+    // A brake command must never turn forward travel into reverse travel in
+    // one integration step. Remove only the longitudinal component that
+    // crossed zero; preserve the velocity normal to the terrain and lateral
+    // motion. This also prevents a steep triangle seam from injecting a
+    // reverse impulse while the brake is held.
+    if (brake && !this.airborne && Math.abs(longitudinalSpeed) > 0.08
+      && Math.sign(nextLongitudinalSpeed) !== Math.sign(longitudinalSpeed)) {
+      nextVelocity = {
+        x: nextVelocity.x - tangent.x * nextLongitudinalSpeed,
+        y: nextVelocity.y - tangent.y * nextLongitudinalSpeed,
         z: nextVelocity.z,
-      }, true);
+      };
+      this.chassis.setLinvel(nextVelocity, true);
+      nextLongitudinalSpeed = 0;
     }
+
+    if (nextLongitudinalSpeed > MAX_SPEED) {
+      const excess = nextLongitudinalSpeed - MAX_SPEED;
+      nextVelocity = {
+        x: nextVelocity.x - tangent.x * excess,
+        y: nextVelocity.y - tangent.y * excess,
+        z: nextVelocity.z,
+      };
+      this.chassis.setLinvel(nextVelocity, true);
+      nextLongitudinalSpeed = MAX_SPEED;
+    }
+    this.longitudinalSpeed = nextLongitudinalSpeed;
 
     const nextPosition = this.chassis.translation();
     const nextRotation = this.chassis.rotation();
@@ -190,7 +233,12 @@ export class MotorcyclePhysics {
     this.chassis.setLinvel({ x: 0, y: 0, z: 0 }, true);
     this.chassis.setAngvel({ x: 0, y: 0, z: 0 }, true);
     this.airborne = true;
+    this.longitudinalSpeed = 0;
     this.crashTimer = 0;
+  }
+
+  getLongitudinalSpeed(): number {
+    return this.longitudinalSpeed;
   }
 
   getState(): MotorcycleState {
@@ -200,7 +248,7 @@ export class MotorcyclePhysics {
     return {
       position: { x: position.x, y: position.y, z: position.z },
       rotation: { x: rotation.x, y: rotation.y, z: rotation.z, w: rotation.w },
-      speed: Math.abs(velocity.x) * 3.6,
+      speed: Math.abs(this.longitudinalSpeed) * 3.6,
       airborne: this.airborne,
       crashed: this.crashTimer > 0.8,
     };
