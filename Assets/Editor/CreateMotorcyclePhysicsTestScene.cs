@@ -39,6 +39,12 @@ public static class CreateMotorcyclePhysicsTestScene
         frame.transform.localScale = new Vector3(0.34f, 0.34f, 1.25f);
         Object.DestroyImmediate(frame.GetComponent<Collider>());
 
+        BoxCollider chassisCollider = chassis.AddComponent<BoxCollider>();
+        chassisCollider.center = new Vector3(0f, 0.02f, 0f);
+        chassisCollider.size = new Vector3(0.42f, 0.42f, 1.35f);
+
+        CreateMotorcycleVisuals(chassis.transform);
+
         WheelCollider frontWheel = CreateWheelCollider(chassis.transform, "Front WheelCollider", new Vector3(0f, -0.48f, 1.05f));
         WheelCollider rearWheel = CreateWheelCollider(chassis.transform, "Rear WheelCollider", new Vector3(0f, -0.48f, -1.05f));
         Transform frontVisual = CreateWheelVisual(chassis.transform, "Front Wheel Visual", new Vector3(0f, -0.48f, 1.05f));
@@ -97,6 +103,39 @@ public static class CreateMotorcyclePhysicsTestScene
         AssetDatabase.SaveAssets();
         Debug.Log("Created Motorcycle Physics Test Scene at " + path +
                   ". Play with W/S, A/D, Space (brake), Left Shift (boost).");
+    }
+
+
+    private static void CreateMotorcycleVisuals(Transform root)
+    {
+        CreatePart(root, "Fuel Tank", PrimitiveType.Sphere, new Vector3(0f, 0.28f, 0.28f), new Vector3(0.42f, 0.34f, 0.62f), new Color(0.78f, 0.12f, 0.08f));
+        CreatePart(root, "Seat", PrimitiveType.Cube, new Vector3(0f, 0.29f, -0.38f), new Vector3(0.34f, 0.12f, 0.62f), new Color(0.08f, 0.08f, 0.09f));
+        CreatePart(root, "Engine", PrimitiveType.Cube, new Vector3(0f, -0.12f, -0.05f), new Vector3(0.42f, 0.42f, 0.48f), new Color(0.22f, 0.23f, 0.25f));
+        CreatePart(root, "Front Fork Left", PrimitiveType.Cylinder, new Vector3(-0.12f, -0.16f, 0.78f), new Vector3(0.055f, 0.52f, 0.055f), new Color(0.72f, 0.72f, 0.74f), Quaternion.Euler(12f, 0f, 0f));
+        CreatePart(root, "Front Fork Right", PrimitiveType.Cylinder, new Vector3(0.12f, -0.16f, 0.78f), new Vector3(0.055f, 0.52f, 0.055f), new Color(0.72f, 0.72f, 0.74f), Quaternion.Euler(12f, 0f, 0f));
+        CreatePart(root, "Rear Swingarm Left", PrimitiveType.Cube, new Vector3(-0.16f, -0.31f, -0.57f), new Vector3(0.07f, 0.09f, 0.92f), new Color(0.16f, 0.17f, 0.19f), Quaternion.Euler(-7f, 0f, 0f));
+        CreatePart(root, "Rear Swingarm Right", PrimitiveType.Cube, new Vector3(0.16f, -0.31f, -0.57f), new Vector3(0.07f, 0.09f, 0.92f), new Color(0.16f, 0.17f, 0.19f), Quaternion.Euler(-7f, 0f, 0f));
+        CreatePart(root, "Exhaust", PrimitiveType.Cylinder, new Vector3(0.24f, -0.08f, -0.38f), new Vector3(0.075f, 0.42f, 0.075f), new Color(0.42f, 0.43f, 0.45f), Quaternion.Euler(78f, 0f, 0f));
+        CreatePart(root, "Handlebar", PrimitiveType.Cylinder, new Vector3(0f, 0.43f, 0.72f), new Vector3(0.045f, 0.48f, 0.045f), new Color(0.12f, 0.12f, 0.13f), Quaternion.Euler(0f, 0f, 90f));
+        CreatePart(root, "Rider Torso", PrimitiveType.Capsule, new Vector3(0f, 0.63f, -0.12f), new Vector3(0.28f, 0.48f, 0.24f), new Color(0.08f, 0.18f, 0.32f), Quaternion.Euler(-22f, 0f, 0f));
+        CreatePart(root, "Rider Helmet", PrimitiveType.Sphere, new Vector3(0f, 0.91f, 0.34f), new Vector3(0.28f, 0.28f, 0.28f), new Color(0.92f, 0.58f, 0.06f));
+        CreatePart(root, "Rider Left Arm", PrimitiveType.Capsule, new Vector3(-0.2f, 0.49f, 0.34f), new Vector3(0.11f, 0.34f, 0.11f), new Color(0.08f, 0.18f, 0.32f), Quaternion.Euler(-48f, 0f, -24f));
+        CreatePart(root, "Rider Right Arm", PrimitiveType.Capsule, new Vector3(0.2f, 0.49f, 0.34f), new Vector3(0.11f, 0.34f, 0.11f), new Color(0.08f, 0.18f, 0.32f), Quaternion.Euler(-48f, 0f, 24f));
+    }
+
+    private static GameObject CreatePart(Transform parent, string name, PrimitiveType primitive, Vector3 localPosition, Vector3 localScale, Color color, Quaternion? localRotation = null)
+    {
+        GameObject part = GameObject.CreatePrimitive(primitive);
+        part.name = name;
+        part.transform.SetParent(parent, false);
+        part.transform.localPosition = localPosition;
+        part.transform.localScale = localScale;
+        if (localRotation.HasValue) part.transform.localRotation = localRotation.Value;
+        Collider collider = part.GetComponent<Collider>();
+        if (collider != null) Object.DestroyImmediate(collider);
+        Renderer renderer = part.GetComponent<Renderer>();
+        if (renderer != null) renderer.material.color = color;
+        return part;
     }
 
     private static WheelCollider CreateWheelCollider(Transform parent, string name, Vector3 localPosition)
