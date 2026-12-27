@@ -136,3 +136,15 @@ The generator creates a local editor test scene when executed; the scene has not
 - The generated physics scene assigns both WheelCollider and visual references to this component. A 90-degree visual rotation offset aligns Unity cylinder primitives with the wheel axle.
 - `MotorcycleTestCamera` smoothly follows the chassis and keeps it in view while testing acceleration, steering and ramp traversal.
 - These are test-scene presentation helpers; replace the primitive cylinders and chassis with authored motorcycle meshes after the physics layout is validated.
+
+
+## Airborne rider control
+
+- `MotorcycleAirControl` applies pitch torque from throttle/brake and roll torque from steering while both wheels are airborne.
+- Local angular damping reduces unwanted pitch/roll spin without suppressing yaw rotation.
+- The module is wired into `MotorcycleController` and is inactive while either wheel is grounded.
+- Torque direction and strength are provisional. They must be tuned in the generated physics test scene; no Unity runtime validation has been performed.
+
+## Imported vehicle asset availability
+
+The repository contains bicycle/trial-bike model references and prefabs, not a confirmed motorcycle model. Several FBX entries are Git LFS pointer files in the repository tree rather than ordinary embedded model data. A Unity checkout must successfully fetch the corresponding LFS objects before those meshes can be considered available. The current prototype therefore uses placeholder geometry in its generated physics scene.
