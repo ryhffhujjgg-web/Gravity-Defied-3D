@@ -1,51 +1,45 @@
 # Gravity Defied 3D
 
-A browser-based motorcycle trials game built with HTML, JavaScript and Three.js. The project is designed to run on desktop browsers and Android phones.
+A mobile motorcycle trials game project. The repository currently keeps the existing playable browser game at the root while a new full-3D mountain prototype is built as a separate entry point. The new prototype is the target for the rebuild; the old game is retained temporarily as a regression reference until the new game reaches feature parity.
 
-## Project layout
+## Current entries
 
-- `index.html` — menu, game loop, physics, bike model, controls and 30 imported track profiles.
-- `vendor/three.min.js` — local Three.js r160 build. The game does not depend on a CDN to load its 3D engine.
-- `.github/workflows/deploy-pages.yml` — browser smoke tests followed by GitHub Pages deployment.
-- `tests/smoke.mjs` — verifies that the engine loads, all menu tabs and settings respond, a race starts, and gas input changes speed.
-- `docs/ORIGINAL_GAME_PORT.md` — notes on the imported track data and coordinate mapping.
+- / — existing browser game retained during the rebuild.
+- /prototype.html — new Three.js + Rapier 3D mountain prototype.
 
-## Play
+## New prototype technology
 
-Open the published GitHub Pages site:
-
-https://ryhffhujjgg-web.github.io/Gravity-Defied-3D/
-
-The game includes 30 track profiles grouped into six environments. It saves career progress in browser local storage.
-
-## Controls
-
-- Gas: right arrow / D, or the green on-screen button.
-- Brake: left arrow / A, or the red on-screen button.
-- Lean back: up arrow / W, or the left on-screen button.
-- Lean forward: down arrow / S, or the right on-screen button.
+- Three.js 0.180 for 3D rendering.
+- Rapier 3D for rigid-body simulation.
+- TypeScript and Vite for modular development and production builds.
+- Fixed-step simulation loop at 120 Hz.
+- Touch and keyboard controls.
+- GitHub Actions builds and tests both entries before GitHub Pages deployment.
 
 ## Run locally
 
-Serve the repository root over HTTP so that the local Three.js file is loaded correctly:
+Requires Node.js 22.
 
-```bash
-python -m http.server 8000
-```
+    npm install
+    npm run dev
 
-Then open http://localhost:8000/.
+Open the Vite URL and navigate to /prototype.html for the new 3D prototype. The root route remains the existing game while the new implementation is developed.
 
-## Browser smoke tests
+## Validation
 
-The deployment workflow runs a real Chromium smoke test before publishing. To run it locally:
+    npm run typecheck
+    npm run build
+    npx playwright install chromium
+    cp -R vendor _site/vendor
+    npm run test:smoke
 
-```bash
-mkdir -p _site
-cp index.html _site/index.html
-cp -R vendor _site/vendor
-npm install --no-save playwright@1.56.1
-npx playwright install chromium
-npm run test:smoke
-```
+The smoke suite checks the retained game and the new 3D prototype. The prototype is currently an early vertical slice: mountain geometry, lighting, camera, touch input and a Rapier-powered chassis are present. Wheel suspension, tire forces, rider mass-shift simulation, animation, checkpoints, career progression and the final art pass are not yet implemented.
 
-The test checks menu navigation, quality and difficulty settings, race startup, and acceleration.
+## Development principles
+
+- Keep physics authoritative; rendering must not teleport or steer the vehicle.
+- Use level data as the source for both visual terrain and collision.
+- Keep gameplay modules small and testable.
+- Avoid runtime CDN dependencies.
+- Use only assets with clear redistribution rights.
+- Do not replace the root game until the new 3D game passes its gameplay and Android acceptance tests.
