@@ -9,18 +9,32 @@ export interface MotorcycleState {
   crashed: boolean;
 }
 
-// Four suspension contacts: front/rear, left/right.
 const WHEEL_CONTACTS = [
-  { x: -0.76, z: -0.16 },
-  { x: -0.76, z: 0.16 },
-  { x: 0.76, z: -0.16 },
-  { x: 0.76, z: 0.16 },
+  { x: -0.76, y: -0.08, z: -0.16 },
+  { x: -0.76, y: -0.08, z: 0.16 },
+  { x: 0.76, y: -0.08, z: -0.16 },
+  { x: 0.76, y: -0.08, z: 0.16 },
 ] as const;
 const SUSPENSION_REST = 0.82;
-const SUSPENSION_MAX = 1.18;
-const SPRING_RATE = 3800;
-const DAMPING_RATE = 450;
-const MAX_SPEED = 18; // 64.8 km/h, tuned for a technical trials course.
+const SUSPENSION_MAX = 1.12;
+const SPRING_RATE = 5200;
+const DAMPING_RATE = 620;
+const MAX_SPEED = 13.5;
+const FIXED_STEP = 1 / 120;
+
+function rotateLocal(
+  v: { x: number; y: number; z: number },
+  q: { x: number; y: number; z: number; w: number },
+): { x: number; y: number; z: number } {
+  const tx = 2 * (q.y * v.z - q.z * v.y);
+  const ty = 2 * (q.z * v.x - q.x * v.z);
+  const tz = 2 * (q.x * v.y - q.y * v.x);
+  return {
+    x: v.x + q.w * tx + (q.y * tz - q.z * ty),
+    y: v.y + q.w * ty + (q.z * tx - q.x * tz),
+    z: v.z + q.w * tz + (q.x * ty - q.y * tx),
+  };
+}
 
 export class MotorcyclePhysics {
   readonly world: RAPIER.World;
@@ -30,43 +44,46 @@ export class MotorcyclePhysics {
 
   constructor() {
     this.world = new RAPIER.World({ x: 0, y: -9.81, z: 0 });
-    this.world.timestep = 1 / 120;
+    this.world.timestep = FIXED_STEP;
     this.chassis = this.world.createRigidBody(
       RAPIER.RigidBodyDesc.dynamic()
         .setTranslation(-72, 5, 0)
-        .setLinearDamping(0.08)
-        .setAngularDamping(2.4)
+        .setLinearDamping(0.12)
+        .setAngularDamping(3.2)
         .setCanSleep(false),
     );
     this.world.createCollider(
       RAPIER.ColliderDesc.cuboid(0.70, 0.22, 0.27)
         .setDensity(250)
-        .setFriction(1.0),
+        .setFriction(1.15),
       this.chassis,
     );
   }
 
-  step(deltaSeconds: number, controls: ControlState): void {
-    const dt = Math.min(deltaSeconds, 1 / 60);
+  step(_deltaSeconds: number, controls: ControlState): void {
+    const dt = FIXED_STEP;
     const throttle = controls.throttle ? 1 : 0;
     const brake = controls.brake ? 1 : 0;
     const lean = (controls.leanBack ? 1 : 0) - (controls.leanForward ? 1 : 0);
-    const velocity = this.chassis.linvel();
-    const speed = velocity.x;
     const position = this.chassis.translation();
+    const rotation = this.chassis.rotation();
+    const velocity = this.chassis.linvel();
+    const angular = this.chassis.angvel();
 
     let groundedContacts = 0;
-    for (const contact of WHEEL_CONTACTS) {
+    for (const local of WHEEL_CONTACTS) {
+      const offset = rotateLocal(local, rotation);
       const origin = {
-        x: position.x + contact.x,
-        y: position.y - 0.08,
-        z: position.z + contact.z,
+        x: position.x + offset.x,
+        y: position.y + offset.y,
+        z: position.z + offset.z,
       };
       const ray = new RAPIER.Ray(origin, { x: 0, y: -1, z: 0 });
-      const hit = this.world.castRay(
+      const hit = this.world.castRayAndGetNormal(
         ray, SUSPENSION_MAX, true, undefined, undefined, undefined, this.chassis,
       );
-      if (!hit) continue;
+      if (!hit || hit.normal.y < 0.45 || hit.timeOfImpact > SUSPENSION_REST + 0.12) continue;
+
       groundedContacts += 1;
       const compression = Math.max(0, SUSPENSION_REST - hit.timeOfImpact);
       const contactPoint = {
@@ -74,46 +91,65 @@ export class MotorcyclePhysics {
         y: origin.y - hit.timeOfImpact,
         z: origin.z,
       };
-      const springForce = compression * SPRING_RATE;
-      const damperForce = velocity.y * DAMPING_RATE;
-      const supportForce = Math.max(0, springForce - damperForce);
+      const arm = {
+        x: contactPoint.x - position.x,
+        y: contactPoint.y - position.y,
+        z: contactPoint.z - position.z,
+      };
+      const pointVelocity = {
+        x: velocity.x + angular.y * arm.z - angular.z * arm.y,
+        y: velocity.y + angular.z * arm.x - angular.x * arm.z,
+        z: velocity.z + angular.x * arm.y - angular.y * arm.x,
+      };
+      const normalVelocity =
+        pointVelocity.x * hit.normal.x +
+        pointVelocity.y * hit.normal.y +
+        pointVelocity.z * hit.normal.z;
+      const supportForce = Math.max(0, compression * SPRING_RATE - normalVelocity * DAMPING_RATE);
       if (supportForce > 0) {
-        this.chassis.applyImpulseAtPoint(
-          { x: 0, y: supportForce * dt, z: 0 }, contactPoint, true,
-        );
+        this.chassis.applyImpulseAtPoint({
+          x: hit.normal.x * supportForce * dt,
+          y: hit.normal.y * supportForce * dt,
+          z: hit.normal.z * supportForce * dt,
+        }, contactPoint, true);
       }
     }
-    this.airborne = groundedContacts === 0;
+    this.airborne = groundedContacts < 2;
 
-    // Realistic, controllable acceleration instead of the previous 3 kg chassis
-    // receiving 245 N (which produced absurd acceleration).
-    const driveForce = throttle && Math.abs(speed) < MAX_SPEED
-      ? (this.airborne ? 210 : 420)
+    const forwardSpeed = velocity.x;
+    const driveForce = throttle && Math.abs(forwardSpeed) < MAX_SPEED
+      ? (this.airborne ? 145 : 285)
       : 0;
-    const brakingForce = brake ? Math.min(Math.abs(speed) * 180, 1600) : 0;
-    const rollingDrag = speed * (this.airborne ? 12 : 28);
+    const brakingForce = brake ? Math.min(Math.abs(forwardSpeed) * 230, 1900) : 0;
+    const rollingDrag = forwardSpeed * (this.airborne ? 16 : 38);
     this.chassis.addForce({
-      x: driveForce - Math.sign(speed) * brakingForce - rollingDrag,
+      x: driveForce - Math.sign(forwardSpeed) * brakingForce - rollingDrag,
       y: 0,
-      z: 0,
+      z: -velocity.z * 95,
     }, true);
 
-    const pitchTorque = lean * (this.airborne ? 26 : 15);
     this.chassis.addTorque(
-      { x: 0, y: 0, z: pitchTorque - this.chassis.angvel().z * 6.5 }, true,
-    );
-    this.chassis.addTorque(
-      { x: -this.chassis.angvel().x * 9, y: -this.chassis.angvel().y * 16, z: 0 }, true,
+      { x: -angular.x * 14, y: -angular.y * 22, z: lean * (this.airborne ? 22 : 12) - angular.z * 9 },
+      true,
     );
 
-    this.world.timestep = 1 / 120;
+    this.world.timestep = FIXED_STEP;
     this.world.step();
 
+    const nextVelocity = this.chassis.linvel();
+    if (Math.abs(nextVelocity.x) > MAX_SPEED) {
+      this.chassis.setLinvel({
+        x: Math.sign(nextVelocity.x) * MAX_SPEED,
+        y: nextVelocity.y,
+        z: nextVelocity.z,
+      }, true);
+    }
+
     const nextPosition = this.chassis.translation();
-    const rotation = this.chassis.rotation();
+    const nextRotation = this.chassis.rotation();
     const pitch = Math.atan2(
-      2 * (rotation.w * rotation.z + rotation.x * rotation.y),
-      1 - 2 * (rotation.y * rotation.y + rotation.z * rotation.z),
+      2 * (nextRotation.w * nextRotation.z + nextRotation.x * nextRotation.y),
+      1 - 2 * (nextRotation.y * nextRotation.y + nextRotation.z * nextRotation.z),
     );
     if (Math.abs(pitch) > 1.25 || nextPosition.y < -8 || Math.abs(nextPosition.z) > 12) {
       this.crashTimer += dt;
