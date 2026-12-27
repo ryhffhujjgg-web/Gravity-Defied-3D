@@ -1,0 +1,73 @@
+# Motorcycle conversion plan
+
+## Current technical baseline
+
+The imported project is a Unity 2021.3.5f1 / URP 12.1.7 bicycle-trial game. Its main vehicle component is `SBPScripts.BicycleController`. It owns the chassis Rigidbody, two physics-wheel Rigidbodies, ConfigurableJoints, wheel friction materials, steering, acceleration, braking, lean, airborne state, landing events, replay input, and bicycle-specific visual animation.
+
+The gameplay layer consumes the vehicle through `Gameplay.IBicycle`. Input is supplied through `Inputs.IBikeInputProvider` and `InputValues`. Audio and other effects query `IBicycle`, so they do not need to depend directly on the concrete controller.
+
+This is a useful separation point: retain the gameplay-facing contract while replacing the bicycle-specific implementation in stages.
+
+## Target runtime architecture
+
+- **MotorcycleController**: owns the motorcycle chassis Rigidbody and coordinates physics subsystems.
+- **MotorcycleWheelUnit**: owns each wheel Rigidbody, suspension joint, contact/friction settings, and wheel visual synchronization.
+- **MotorcycleDrive**: rear-wheel drive torque, engine response, gearing simulation, clutch behavior if required, and speed limiting.
+- **MotorcycleBrakes**: front/rear brake distribution, braking torque, and optional rear-wheel lock behavior.
+- **MotorcycleSteering**: speed-sensitive steering angle and steering response.
+- **MotorcycleBalance**: lean torque, counter-steering response, low-speed balance assistance, and airborne attitude control.
+- **MotorcycleSuspension**: spring/damper tuning and travel limits, independent for front and rear.
+- **MotorcycleRider**: rider pose, lean, impact, dismount, and recovery. This must not drive the vehicle's wheel physics.
+- **MotorcycleAudio**: engine RPM/load, tire contact, wind, brake, landing, and crash effects.
+- **IBicycle compatibility adapter**: temporary adapter exposing the existing `IBicycle` interface so the current HUD, checkpoints, and effects can keep working during migration. Rename the interface only after all serialized scene dependencies have been migrated.
+
+## Input contract
+
+Keep `IBikeInputProvider` as the source of player intent for now. Normalize its output into a vehicle-neutral command structure:
+
+- steer: -1..1
+- throttle: 0..1
+- brake: 0..1 (not a boolean)
+- clutch: 0..1 (optional)
+- lean: -1..1
+- boost: boolean
+
+The existing joystick can continue to provide steering/throttle. The BRAKE and BOOST touch controls remain separate hold actions. A later UI pass can add a progressive brake control without changing the physics architecture.
+
+## Migration order
+
+1. Preserve current scenes and the working bicycle controller as a fallback.
+2. Introduce a vehicle-neutral input command and keep an adapter to the current input provider.
+3. Separate brake and drive forces from the bicycle controller; move all Rigidbody forces into FixedUpdate.
+4. Implement motorcycle drive and braking without pedal/crank/gear-star dependencies.
+5. Implement balance and suspension tuning, then validate on a simple flat test track.
+6. Replace bicycle geometry with a motorcycle chassis, front fork, swingarm, wheels, and rider rig.
+7. Rebuild rider animation and dismount behavior for a motorcycle.
+8. Tune camera, sound, particles, level collisions, and mobile performance.
+9. Only then remove obsolete bicycle-only systems and rename remaining classes/assets.
+
+## Physics tuning checklist
+
+- Chassis and wheel masses, center of mass, inertia tensor, and wheelbase.
+- Front/rear suspension spring, damper, travel, and preload.
+- Tire longitudinal and lateral grip, slip response, and surface-dependent friction.
+- Rear-wheel drive torque curve, engine braking, top speed, and boost limits.
+- Front/rear brake balance and low-speed stopping behavior.
+- Steering angle versus speed, counter-steering, and lean torque.
+- Airborne pitch/roll control and stable landing recovery.
+- Fixed timestep, solver iterations, collision layers, and mobile CPU budget.
+
+## Current safety constraints
+
+- Do not mass-rename or delete bicycle scripts yet: Unity scenes and prefabs serialize component references by script GUID.
+- Do not change the existing `IBicycle` contract until all consumers and scene references are accounted for.
+- Do not claim a motorcycle conversion is playable until a Unity build runs and the APK is tested on an Android device.
+- The current project has missing imported FBX files from the third-party Skybox Extended Demo folder. Audit those references before reusing that content.
+
+## Work completed in the current branch
+
+- Runtime mobile BRAKE and BOOST hold controls.
+- Multi-pointer handling and reliable release on pointer-up, pointer-exit, and component disable.
+- Hidden gameplay controls stop blocking UI raycasts.
+- Landing event invocation is null-safe.
+- Brake force application was moved from Update to FixedUpdate to avoid frame-rate-dependent physics force application. It still uses the original bicycle braking curve and requires in-game tuning.
