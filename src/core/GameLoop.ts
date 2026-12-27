@@ -30,11 +30,19 @@ export class GameLoop {
     const now = timestampMs / 1000;
     const frameSeconds = Math.min(Math.max(now - this.previousTime, 0), 0.05);
     this.previousTime = now;
-    this.accumulator = Math.min(this.accumulator + frameSeconds, 0.2);
+    // Never run a huge catch-up burst after Android drops frames.
+    // Eight 120 Hz steps are enough to recover without visible physics spikes.
+    const maxStepsPerFrame = 8;
+    this.accumulator = Math.min(
+      this.accumulator + frameSeconds,
+      this.fixedStep * maxStepsPerFrame,
+    );
 
-    while (this.accumulator >= this.fixedStep) {
+    let steps = 0;
+    while (this.accumulator >= this.fixedStep && steps < maxStepsPerFrame) {
       this.simulate(this.fixedStep);
       this.accumulator -= this.fixedStep;
+      steps += 1;
     }
 
     this.render(this.accumulator / this.fixedStep, frameSeconds);
