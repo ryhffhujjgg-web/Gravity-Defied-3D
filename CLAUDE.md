@@ -14,3 +14,7 @@ This project uses selected Claude Code Game Studios agent definitions and workfl
 - Preserve the original December 25 prototype visual direction and the original track data. Do not smooth, regenerate, or replace track profiles.
 - Do not apply visual, camera, physics, control, or level changes unless they are part of the user's explicit task.
 - Keep work on the branch explicitly selected by the user. Do not merge or deploy without approval.
+
+
+## Pixel-art effects
+For requests involving pixel-art VFX, sprite animation, particles, or sprite-sheet export, read `.claude/skills/pixelfx/SKILL.md`. This is a task-specific skill, not a direction to convert the game's existing art style. Keep the current art direction unless the user asks for a pixel-art treatment.
