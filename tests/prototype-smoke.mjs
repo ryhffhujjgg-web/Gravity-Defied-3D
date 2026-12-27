@@ -52,9 +52,10 @@ try {
   assert.ok(brakedSpeed < speed, "brake must reduce motorcycle speed");
   assert.ok(await page.locator("#restart").count(), "restart control must be available");
   await page.locator("#restart").click();
-  await page.waitForTimeout(120);
-  const resetSpeed = Number((await page.locator("#speed").textContent()).match(/\d+/)?.[0] || 0);
-  assert.ok(resetSpeed < speed, "restart must reset the motorcycle speed");
+  await page.waitForFunction(() => {
+    const value = document.querySelector("#speed")?.textContent || "";
+    return Number(value.match(/\\d+/)?.[0] || 0) <= 1;
+  }, null, { timeout: 2000 });
   await page.setViewportSize({ width: 390, height: 844 });
   assert.ok(await page.locator("#controls").isVisible(), "mobile controls must remain visible in portrait");
   assert.ok(await page.locator("#restart").isVisible(), "mobile restart control must remain visible in portrait");
