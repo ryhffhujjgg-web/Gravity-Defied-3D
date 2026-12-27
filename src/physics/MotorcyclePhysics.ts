@@ -11,7 +11,7 @@ export interface MotorcycleState {
 
 const WHEEL_OFFSETS = [-0.76, 0.76] as const;
 const WHEEL_RADIUS = 0.43;
-const SUSPENSION_REST = 0.72;
+const SUSPENSION_REST = 0.82;
 const SUSPENSION_MAX = 1.18;
 
 export class MotorcyclePhysics {
