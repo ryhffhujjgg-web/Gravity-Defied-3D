@@ -141,18 +141,21 @@ namespace UI
         {
             _controlls.alpha = 1f;
             _controlls.interactable = true;
+            _controlls.blocksRaycasts = true;
         }
 
         private void DisableControls()
         {
             _controlls.alpha = 0f;
             _controlls.interactable = false;
+            _controlls.blocksRaycasts = false;
         }
         
         private async Task AnimateControlsEnable()
         {
             AsyncExecutor asyncExecutor = new AsyncExecutor();
 
+            _controlls.blocksRaycasts = true;
             await Task.Delay(1000);
             await asyncExecutor.EachFrame(1f, t =>
             {
