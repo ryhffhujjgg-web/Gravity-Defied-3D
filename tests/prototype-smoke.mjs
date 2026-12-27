@@ -61,6 +61,11 @@ try {
     return values;
   });
   await page.mouse.up();
+  await page.waitForFunction(
+    () => document.querySelector("#game-root")?.getAttribute("data-throttle-pressed") === "false",
+    null,
+    { timeout: 2000 },
+  );
   assert.ok(renderedSamples.length > 3, "render interpolation must publish frame positions");
   const frameSpeeds = renderedSamples.slice(1).map((sample, index) => {
     const previous = renderedSamples[index];
@@ -89,14 +94,16 @@ try {
     null,
     { timeout: 2000 },
   );
-  const speedBeforeBrake = Math.abs(Number(await page.locator("#game-root").getAttribute("data-physics-speed-x")));
+  const speedBeforeBrake = Number(await page.locator("#game-root").getAttribute("data-physics-speed-x"));
   await page.waitForTimeout(700);
   await page.mouse.up();
-  const speedAfterBrake = Math.abs(Number(await page.locator("#game-root").getAttribute("data-physics-speed-x")));
+  const speedAfterBrake = Number(await page.locator("#game-root").getAttribute("data-physics-speed-x"));
+  const throttleStillPressed = await page.locator("#game-root").getAttribute("data-throttle-pressed");
+  const brakeStillPressed = await page.locator("#game-root").getAttribute("data-brake-pressed");
   const brakedSpeed = Number((await page.locator("#speed").textContent()).match(/\d+/)?.[0] || 0);
   assert.ok(
-    speedAfterBrake < speedBeforeBrake - 0.25,
-    `brake input must reduce physical speed (brake pressed=true, ${speedBeforeBrake.toFixed(2)} -> ${speedAfterBrake.toFixed(2)} m/s)`,
+    Math.abs(speedAfterBrake) < Math.abs(speedBeforeBrake) - 0.25,
+    `brake input must reduce physical speed (signed ${speedBeforeBrake.toFixed(2)} -> ${speedAfterBrake.toFixed(2)} m/s; throttle=${throttleStillPressed}, brake=${brakeStillPressed})`,
   );
   assert.ok(brakedSpeed < speed, `brake must reduce HUD speed (${speed} -> ${brakedSpeed} km/h)`);
   const rootElement = page.locator("#game-root");
