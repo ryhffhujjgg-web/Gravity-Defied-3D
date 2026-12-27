@@ -3,6 +3,19 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test:smoke": "node tests/smoke.mjs"
+    "dev": "vite --host 0.0.0.0",
+    "build": "vite build",
+    "typecheck": "tsc --noEmit",
+    "test:smoke": "node tests/smoke.mjs && node tests/prototype-smoke.mjs"
+  },
+  "dependencies": {
+    "@dimforge/rapier3d-compat": "0.19.3",
+    "three": "0.180.0"
+  },
+  "devDependencies": {
+    "@types/three": "0.180.0",
+    "playwright": "1.56.1",
+    "typescript": "5.9.3",
+    "vite": "7.1.12"
   }
 }
