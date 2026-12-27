@@ -99,6 +99,12 @@ async function start(): Promise<void> {
 
     const visualPosition = new THREE.Vector3();
     const visualRotation = new THREE.Quaternion();
+    // The exported GLB origin is 0.91 m above the physics chassis origin.
+    // Apply this offset in model-local space so wheel hubs match raycast probes,
+    // including while the bike pitches.
+    const modelPivotOffset = new THREE.Vector3(0, -0.91, 0);
+    const worldModelOffset = new THREE.Vector3();
+    const frontWheelWorldPosition = new THREE.Vector3();
     const cameraTarget = new THREE.Vector3();
     const cameraGoal = new THREE.Vector3();
     const loop = new GameLoop(
@@ -119,10 +125,17 @@ async function start(): Promise<void> {
         visualRotation.copy(previousPhysicsRotation).slerp(currentPhysicsRotation, blend);
         const renderSpeed = THREE.MathUtils.lerp(previousSpeed, currentSpeed, blend);
 
-        bike.position.copy(visualPosition);
         bike.quaternion.copy(visualRotation);
+        bike.position.copy(visualPosition).add(
+          worldModelOffset.copy(modelPivotOffset).applyQuaternion(visualRotation),
+        );
         wheels.forEach((wheel) => { wheel.rotation.z -= renderSpeed * frameSeconds / 3.6 / 0.505; });
+        bike.updateMatrixWorld(true);
+        wheels[1].getWorldPosition(frontWheelWorldPosition);
         root.dataset.frontWheelRotation = String(wheels[1].rotation.z);
+        root.dataset.frontWheelClearance = String(
+          frontWheelWorldPosition.y - mountainHeightAt(frontWheelWorldPosition.x),
+        );
         root.dataset.worldX = String(state.position.x);
         root.dataset.renderWorldX = String(visualPosition.x);
         root.dataset.worldY = String(state.position.y);
