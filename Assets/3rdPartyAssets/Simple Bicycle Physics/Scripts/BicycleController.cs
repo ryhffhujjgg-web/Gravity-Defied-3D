@@ -414,7 +414,7 @@ namespace SBPScripts
 
             // Brake strength must not depend on throttle; braking at zero throttle is valid.
             float brakeStrength = Mathf.Max(0f, _brakeMultiplier);
-            Rigidbody.AddForce(-_transform.forward * brakeStrength, ForceMode.Acceleration);
+            Rigidbody.AddForce(-_transform.forward * brakeStrength, ForceMode.Force);
         }
 
         private void ApplyAccelerationForces(float currentSpeed, bool isGrounded)
