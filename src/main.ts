@@ -120,7 +120,7 @@ async function start(): Promise<void> {
         const state=physics.getState();
         bike.position.set(state.position.x,state.position.y,state.position.z);
         bike.quaternion.set(state.rotation.x,state.rotation.y,state.rotation.z,state.rotation.w);
-        wheels.forEach((wheel)=>{ wheel.rotation.x -= state.speed*frameSeconds/3.6/0.43; });
+        wheels.forEach((wheel)=>{ wheel.rotation.z -= state.speed*frameSeconds/3.6/0.43; });
         const target=new THREE.Vector3(state.position.x-0.25,state.position.y+0.2,state.position.z);
         const cameraGoal=new THREE.Vector3(state.position.x-6.5,state.position.y+3.1,state.position.z+8.5);
         camera.position.lerp(cameraGoal,1-Math.exp(-3.2*frameSeconds));
