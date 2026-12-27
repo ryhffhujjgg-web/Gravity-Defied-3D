@@ -412,8 +412,9 @@ namespace SBPScripts
         {
             if (!_brakeRequested || isMovingBackwards || isAirborne) return;
 
-            float brakeStrength = accelerationCurve.Evaluate(AccelerationInput) * _brakeMultiplier;
-            Rigidbody.AddForce(-_transform.forward * brakeStrength);
+            // Brake strength must not depend on throttle; braking at zero throttle is valid.
+            float brakeStrength = Mathf.Max(0f, _brakeMultiplier);
+            Rigidbody.AddForce(-_transform.forward * brakeStrength, ForceMode.Acceleration);
         }
 
         private void ApplyAccelerationForces(float currentSpeed, bool isGrounded)
