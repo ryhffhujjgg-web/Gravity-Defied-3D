@@ -41,8 +41,15 @@ public static class CreateMotorcyclePhysicsTestScene
 
         WheelCollider frontWheel = CreateWheelCollider(chassis.transform, "Front WheelCollider", new Vector3(0f, -0.48f, 1.05f));
         WheelCollider rearWheel = CreateWheelCollider(chassis.transform, "Rear WheelCollider", new Vector3(0f, -0.48f, -1.05f));
-        CreateWheelVisual(chassis.transform, "Front Wheel Visual", new Vector3(0f, -0.48f, 1.05f));
-        CreateWheelVisual(chassis.transform, "Rear Wheel Visual", new Vector3(0f, -0.48f, -1.05f));
+        Transform frontVisual = CreateWheelVisual(chassis.transform, "Front Wheel Visual", new Vector3(0f, -0.48f, 1.05f));
+        Transform rearVisual = CreateWheelVisual(chassis.transform, "Rear Wheel Visual", new Vector3(0f, -0.48f, -1.05f));
+
+        MotorcycleWheelVisuals wheelVisuals = chassis.AddComponent<MotorcycleWheelVisuals>();
+        Set(wheelVisuals, "_frontCollider", frontWheel);
+        Set(wheelVisuals, "_frontVisual", frontVisual);
+        Set(wheelVisuals, "_rearCollider", rearWheel);
+        Set(wheelVisuals, "_rearVisual", rearVisual);
+        Set(wheelVisuals, "_visualRotationOffset", new Vector3(0f, 0f, 90f));
 
         MotorcycleDrive drive = chassis.AddComponent<MotorcycleDrive>();
         MotorcycleBrakes brakes = chassis.AddComponent<MotorcycleBrakes>();
@@ -106,7 +113,7 @@ public static class CreateMotorcyclePhysicsTestScene
         return wheel;
     }
 
-    private static void CreateWheelVisual(Transform parent, string name, Vector3 localPosition)
+    private static Transform CreateWheelVisual(Transform parent, string name, Vector3 localPosition)
     {
         GameObject wheel = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
         wheel.name = name;
@@ -115,6 +122,7 @@ public static class CreateMotorcyclePhysicsTestScene
         wheel.transform.localRotation = Quaternion.Euler(0f, 0f, 90f);
         wheel.transform.localScale = new Vector3(0.18f, 0.36f, 0.36f);
         Object.DestroyImmediate(wheel.GetComponent<Collider>());
+        return wheel.transform;
     }
 
     private static void Set(Object target, string property, Object value)
