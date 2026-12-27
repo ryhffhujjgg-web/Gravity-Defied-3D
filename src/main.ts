@@ -88,7 +88,7 @@ async function start(): Promise<void> {
         visualRotation.slerp(physicalRotation, follow);
         bike.position.copy(visualPosition);
         bike.quaternion.copy(visualRotation);
-        wheels.forEach((wheel)=>{ wheel.rotation.y -= state.speed*frameSeconds/3.6/0.43; });
+        wheels.forEach((wheel)=>{ wheel.rotation.z -= state.speed*frameSeconds/3.6/0.43; });
         cameraTarget.set(visualPosition.x+0.15,visualPosition.y+0.25,visualPosition.z);
         cameraGoal.set(visualPosition.x-6.8,visualPosition.y+3.4,visualPosition.z+8.2);
         camera.position.lerp(cameraGoal,1-Math.exp(-4.5*Math.min(frameSeconds,0.05)));
