@@ -1,0 +1,31 @@
+name: Intro level browser QA
+
+on:
+  push:
+    branches: [dec25-original-prototype]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  browser-smoke:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Prepare site
+        run: |
+          mkdir -p _site
+          cp index.html _site/index.html
+          cp -R vendor _site/vendor
+      - name: Install browser test runner
+        run: npm install --no-save playwright@1.56.1
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Run Intro browser smoke tests
+        run: npm run test:smoke
