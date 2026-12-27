@@ -27,38 +27,34 @@ jobs:
       - id: check
         env:
           UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
         run: |
-          if [ -n "$UNITY_LICENSE" ]; then
+          if [ -n "$UNITY_LICENSE" ] && [ -n "$UNITY_EMAIL" ] && [ -n "$UNITY_PASSWORD" ]; then
             echo "configured=true" >> "$GITHUB_OUTPUT"
           else
             echo "configured=false" >> "$GITHUB_OUTPUT"
           fi
 
-  request-license:
-    name: Request Unity activation file
+  license-help:
+    name: Explain required Unity Personal setup
     needs: check-license
     if: ${{ needs.check-license.outputs.configured == 'false' }}
     runs-on: ubuntu-latest
     steps:
-      - name: Generate activation request
-        id: request
-        uses: game-ci/unity-request-activation-file@v2
-      - name: Upload activation request
-        uses: actions/upload-artifact@v4
-        with:
-          name: Unity-Activation-Request
-          path: ${{ steps.request.outputs.filePath }}
-          if-no-files-found: error
-          retention-days: 7
-      - name: Explain next step
+      - name: Explain required secrets
         run: |
           {
-            echo "## Unity license is not configured"
-            echo "An activation request file was generated and attached as the `Unity-Activation-Request` artifact."
-            echo "Download it from this workflow run. Follow the current GameCI Unity Personal activation instructions to obtain a valid .ulf license file, then add its contents as the repository Actions secret `UNITY_LICENSE`."
-            echo "The build also requires repository Actions secrets `UNITY_EMAIL` and `UNITY_PASSWORD` for Unity Personal reactivation. Add them directly in GitHub Settings; never send credentials in this chat or commit them to the repository."
+            echo "## Android build is waiting for Unity Personal activation"
+            echo "No APK was produced. GameCI requires a valid Unity Personal license file and Unity account credentials."
             echo ""
-            echo "If Unity no longer accepts manual Personal activation for this account, the remaining route is to activate Unity Hub on a supported desktop device once and export its .ulf file."
+            echo "Add these three repository Actions secrets:"
+            echo "- `UNITY_LICENSE`: contents of the Unity Personal .ulf license file"
+            echo "- `UNITY_EMAIL`: Unity account email"
+            echo "- `UNITY_PASSWORD`: Unity account password"
+            echo ""
+            echo "Create the .ulf file using Unity Hub on a supported desktop device: Preferences/Settings → Licenses → Add → Get a free Personal license. Unity's current GameCI instructions require local activation; the old automatic/manual activation-file action is discontinued."
+            echo "Never send credentials in this chat or commit them to the repository. Add them only in GitHub Settings → Secrets and variables → Actions."
           } >> "$GITHUB_STEP_SUMMARY"
 
   build:
