@@ -76,6 +76,7 @@ export class MotorcyclePhysics {
     const angular = this.chassis.angvel();
 
     let groundedContacts = 0;
+    let groundNormalX = 0;
     for (const local of WHEEL_CONTACTS) {
       const offset = rotateLocal(local, rotation);
       const origin = {
@@ -90,6 +91,7 @@ export class MotorcyclePhysics {
       if (!hit || hit.normal.y < 0.35 || hit.timeOfImpact > SUSPENSION_MAX) continue;
 
       groundedContacts += 1;
+      groundNormalX += hit.normal.x;
       const compression = Math.min(
         MAX_SUSPENSION_TRAVEL,
         Math.max(0, WHEEL_RADIUS - hit.timeOfImpact),
@@ -135,10 +137,19 @@ export class MotorcyclePhysics {
     const driveForce = throttle
       ? (this.airborne ? 145 : 285) * speedHeadroom
       : 0;
-    const brakingForce = brake ? Math.min(Math.abs(forwardSpeed) * 230, 1900) : 0;
+    // Brakes must oppose motion, then hold against the downhill component of
+    // gravity once the bike is nearly stopped. A purely speed-proportional
+    // brake becomes zero at standstill and lets the bike roll backwards downhill.
+    const downhillDirection = Math.sign(groundedContacts > 0 ? groundNormalX / groundedContacts : 0);
+    const brakeDirection = Math.abs(forwardSpeed) > 0.15
+      ? Math.sign(forwardSpeed)
+      : downhillDirection;
+    const brakingForce = brake
+      ? Math.min(Math.max(700, Math.abs(forwardSpeed) * 230), 1900)
+      : 0;
     const rollingDrag = forwardSpeed * (this.airborne ? 16 : 38);
     this.chassis.addForce({
-      x: driveForce - Math.sign(forwardSpeed) * brakingForce - rollingDrag,
+      x: driveForce - brakeDirection * brakingForce - rollingDrag,
       y: 0,
       z: -velocity.z * 95,
     }, true);
