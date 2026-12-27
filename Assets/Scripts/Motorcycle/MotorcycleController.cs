@@ -8,13 +8,20 @@ namespace Gameplay.Motorcycle
     [RequireComponent(typeof(Rigidbody))]
     public sealed class MotorcycleController : MonoBehaviour, IVehicle
     {
+        [Header("Wheels")]
         [SerializeField] private WheelCollider _frontWheel;
         [SerializeField] private WheelCollider _rearWheel;
+
+        [Header("Physics modules")]
         [SerializeField] private MotorcycleDrive _drive;
         [SerializeField] private MotorcycleBrakes _brakes;
         [SerializeField] private MotorcycleSteering _steering;
         [SerializeField] private MotorcycleBalance _balance;
-                [SerializeField] private Vector3 _centerOfMassOffset = new Vector3(0f, -0.35f, 0f);
+        [SerializeField] private Vector3 _centerOfMassOffset = new Vector3(0f, -0.35f, 0f);
+
+        [Header("Input")]
+        [Tooltip("Optional local provider for isolated test scenes. If empty, the game ServiceLocator provider is used.")]
+        [SerializeField] private MonoBehaviour _inputProviderComponent;
 
         private Rigidbody _body;
         private IBikeInputProvider _inputProvider;
@@ -23,6 +30,8 @@ namespace Gameplay.Motorcycle
         private bool _wasGrounded;
         private float _airtime;
         private float _acceleration;
+        private float _lastForwardSpeed;
+
         public event Action Landed;
 
         private void Awake()
@@ -30,18 +39,27 @@ namespace Gameplay.Motorcycle
             _body = GetComponent<Rigidbody>();
             _body.maxAngularVelocity = 12f;
             _body.centerOfMass += _centerOfMassOffset;
-            _inputProvider = ServiceLocator.InputProvider;
-            _wasGrounded = IsGrounded();
 
             if (_drive == null) _drive = GetComponent<MotorcycleDrive>();
             if (_brakes == null) _brakes = GetComponent<MotorcycleBrakes>();
             if (_steering == null) _steering = GetComponent<MotorcycleSteering>();
             if (_balance == null) _balance = GetComponent<MotorcycleBalance>();
-            if (_suspension == null)         }
+
+            if (_inputProviderComponent != null)
+                _inputProvider = _inputProviderComponent as IBikeInputProvider;
+
+            if (_inputProvider == null && ServiceLocator.Singletron != null)
+                _inputProvider = ServiceLocator.InputProvider;
+
+            if (_inputProvider == null)
+                Debug.LogError("MotorcycleController: no IBikeInputProvider assigned and no active ServiceLocator.", this);
+
+            _wasGrounded = IsGrounded();
+        }
 
         private void Update()
         {
-            if (!_interactable) return;
+            if (!_interactable || _inputProvider == null) return;
 
             InputValues legacy = _inputProvider.GetCurrentInput(transform);
             _input = VehicleInputCommand.FromBikeInput(legacy);
@@ -56,6 +74,7 @@ namespace Gameplay.Motorcycle
             {
                 _airtime += Time.deltaTime;
             }
+
             _wasGrounded = grounded;
         }
 
@@ -80,8 +99,6 @@ namespace Gameplay.Motorcycle
             _acceleration = (forwardSpeed - _lastForwardSpeed) / Time.fixedDeltaTime;
             _lastForwardSpeed = forwardSpeed;
         }
-
-        private float _lastForwardSpeed;
 
         private bool IsGrounded()
         {
