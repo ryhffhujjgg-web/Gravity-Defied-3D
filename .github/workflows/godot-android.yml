@@ -1,4 +1,4 @@
-name: Godot Android APK
+name: Godot project validation
 
 on:
   workflow_dispatch:
@@ -8,15 +8,22 @@ on:
       - "Godot/**"
       - ".github/workflows/godot-android.yml"
 
+permissions:
+  contents: read
+
 jobs:
   validate:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Validate Godot project structure
+      - name: Download Godot 4.4.1
         run: |
-          test -f Godot/project.godot
-          test -f Godot/Scenes/Main.tscn
-          test -f Godot/Scripts/game.gd
-          grep -q 'run/main_scene' Godot/project.godot
-          echo "Godot project files are present."
+          curl -L --fail --retry 3 -o godot.zip https://github.com/godotengine/godot/releases/download/4.4.1-stable/Godot_v4.4.1-stable_linux.x86_64.zip
+          unzip godot.zip -d godot-bin
+          chmod +x godot-bin/Godot_v4.4.1-stable_linux.x86_64
+      - name: Import project and parse scripts
+        run: |
+          ./godot-bin/Godot_v4.4.1-stable_linux.x86_64 --headless --editor --path Godot --quit
+      - name: Run project headlessly
+        run: |
+          ./godot-bin/Godot_v4.4.1-stable_linux.x86_64 --headless --path Godot --quit-after 3
