@@ -18,7 +18,7 @@ namespace Gameplay.Motorcycle
 
             float speedFactor = Mathf.Clamp01(Mathf.Abs(speedKph) / Mathf.Max(1f, _assistFadeSpeedKph));
             float targetLean = -Mathf.Clamp(steer, -1f, 1f) * _maximumLeanAngle * speedFactor;
-            float currentLean = Mathf.DeltaAngle(0f, transform.eulerAngles.z);
+            float currentLean = Mathf.DeltaAngle(0f, transform.localEulerAngles.z);
             float leanError = Mathf.DeltaAngle(currentLean, targetLean);
             float rollRate = Vector3.Dot(_body.angularVelocity, transform.forward);
 
