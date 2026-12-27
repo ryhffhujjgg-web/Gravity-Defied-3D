@@ -98,8 +98,8 @@ This is a reusable physics prototype, not yet attached to a production level or 
 
 1. Create a motorcycle chassis GameObject with a Rigidbody and suitable collision geometry.
 2. Add front and rear WheelColliders at the actual wheel contact locations, with their local forward/up axes aligned to the chassis.
-3. Add `MotorcycleController`, `MotorcycleDrive`, `MotorcycleBrakes`, `MotorcycleSteering`, `MotorcycleBalance`, and `MotorcycleSuspension` to the chassis.
-4. Assign the front/rear WheelCollider references in each module and the Rigidbody on the balance module.
+3. Add `MotorcycleController`, `MotorcycleDrive`, `MotorcycleBrakes`, `MotorcycleSteering`, `MotorcycleBalance`, `MotorcycleAirControl`, and `MotorcycleSuspension` to the chassis.
+4. Assign the front/rear WheelCollider references in each module and the Rigidbody on the balance and air-control modules.
 5. Set the chassis mass, wheel radius, suspension travel, center of mass, motor torque, brake torque, and steering values to match the chosen motorcycle model.
 6. Add wheel-mesh synchronization and rider visuals only after the physics chassis behaves predictably.
 
@@ -142,7 +142,7 @@ The generator creates a local editor test scene when executed; the scene has not
 
 - `MotorcycleAirControl` applies pitch torque from throttle/brake and roll torque from steering while both wheels are airborne.
 - Local angular damping reduces unwanted pitch/roll spin without suppressing yaw rotation.
-- The module is wired into `MotorcycleController` and is inactive while either wheel is grounded.
+- The module is wired into `MotorcycleController` and is active only when neither wheel reports ground contact.
 - Torque direction and strength are provisional. They must be tuned in the generated physics test scene; no Unity runtime validation has been performed.
 
 ## Imported vehicle asset availability
