@@ -16,7 +16,7 @@ Open the published GitHub Pages site:
 
 https://ryhffhujjgg-web.github.io/Gravity-Defied-3D/
 
-The game includes 30 track profiles grouped into six environments. It saves career progress in browser local storage.
+The repository retains the imported original track data. During the current reference pass, only the first level, Intro, is enabled for selection so its geometry, handling and presentation can be validated before the remaining tracks are re-enabled. Career progress is saved in browser local storage.
 
 ## Controls
 
