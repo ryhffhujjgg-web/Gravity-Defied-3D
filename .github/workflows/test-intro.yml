@@ -21,8 +21,7 @@ jobs:
       - name: Prepare site
         run: |
           mkdir -p _site
-          cp index.html _site/index.html
-          cp -R vendor _site/vendor
+          cp intro-preview-single.html _site/index.html
       - name: Install browser test runner
         run: npm install --no-save playwright@1.56.1
       - name: Install Chromium
