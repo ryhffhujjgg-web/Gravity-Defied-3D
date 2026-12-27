@@ -17,6 +17,7 @@ namespace Gameplay.Motorcycle
         [SerializeField] private MotorcycleBrakes _brakes;
         [SerializeField] private MotorcycleSteering _steering;
         [SerializeField] private MotorcycleBalance _balance;
+        [SerializeField] private MotorcycleAirControl _airControl;
         [SerializeField] private Vector3 _centerOfMassOffset = new Vector3(0f, -0.35f, 0f);
 
         [Header("Input")]
@@ -44,6 +45,7 @@ namespace Gameplay.Motorcycle
             if (_brakes == null) _brakes = GetComponent<MotorcycleBrakes>();
             if (_steering == null) _steering = GetComponent<MotorcycleSteering>();
             if (_balance == null) _balance = GetComponent<MotorcycleBalance>();
+            if (_airControl == null) _airControl = GetComponent<MotorcycleAirControl>();
 
             if (_inputProviderComponent != null)
                 _inputProvider = _inputProviderComponent as IBikeInputProvider;
@@ -94,6 +96,7 @@ namespace Gameplay.Motorcycle
             _brakes?.Apply(_input.Brake);
             _steering?.Apply(_input.Steer, speedKph);
             _balance?.Apply(_input.Steer, speedKph, grounded);
+            _airControl?.Apply(_input, grounded);
 
             float forwardSpeed = Vector3.Dot(_body.velocity, transform.forward);
             _acceleration = (forwardSpeed - _lastForwardSpeed) / Time.fixedDeltaTime;
