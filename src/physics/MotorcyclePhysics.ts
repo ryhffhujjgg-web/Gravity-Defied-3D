@@ -49,7 +49,10 @@ export class MotorcyclePhysics {
       RAPIER.RigidBodyDesc.dynamic()
         .setTranslation(-72, 5, 0)
         .setLinearDamping(0.12)
-        .setAngularDamping(3.2)
+        .setAngularDamping(8.0)
+        // Trials gameplay is a side-view balance model: prevent lateral roll and yaw.
+        // Pitch around Z remains free for front/back balance and jumps.
+        .setEnabledRotations(false, false, true)
         .setCanSleep(false),
     );
     this.world.createCollider(
@@ -131,7 +134,7 @@ export class MotorcyclePhysics {
     }, true);
 
     this.chassis.addTorque(
-      { x: -angular.x * 14, y: -angular.y * 22, z: lean * (this.airborne ? 22 : 12) - angular.z * 9 },
+      { x: 0, y: 0, z: lean * (this.airborne ? 18 : 9) - angular.z * 12 },
       true,
     );
 
