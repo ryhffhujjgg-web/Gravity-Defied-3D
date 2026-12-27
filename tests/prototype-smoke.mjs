@@ -39,10 +39,11 @@ try {
   const throttle = page.locator('[data-control="throttle"]');
   await throttle.hover();
   await page.mouse.down();
-  await page.waitForTimeout(900);
+  await page.waitForTimeout(3200);
   await page.mouse.up();
   const speed = Number((await page.locator("#speed").textContent()).match(/\d+/)?.[0] || 0);
   assert.ok(speed > 0, "throttle must accelerate the motorcycle");
+  assert.ok(speed <= 50, `motorcycle speed must be physically capped near 49 km/h, got ${speed}`);
   const brake = page.locator('[data-control="brake"]');
   await brake.hover();
   await page.mouse.down();
