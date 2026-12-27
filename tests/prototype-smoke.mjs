@@ -36,13 +36,34 @@ try {
   await page.waitForFunction(() => document.querySelector("#speed")?.textContent?.includes("КМ/Ч"), null, { timeout: 5000 });
   await page.waitForFunction(() => document.querySelector("#game-root")?.getAttribute("data-model-loaded") === "true", null, { timeout: 10000 });
   assert.equal(await page.locator("#game-root").getAttribute("data-wheel-count"), "2", "both motorcycle wheels must be present");
+  await page.waitForFunction(() => {
+    const root = document.querySelector("#game-root");
+    return root?.dataset.frontWheelClearance !== undefined && root?.dataset.lockedRoll !== undefined;
+  }, null, { timeout: 5000 });
+  const wheelClearance = Number(await page.locator("#game-root").getAttribute("data-front-wheel-clearance"));
+  assert.ok(wheelClearance > 0.30 && wheelClearance < 0.70, `front wheel hub must remain about one wheel-radius above the trail, got ${wheelClearance.toFixed(3)} m`);
+  const lockedRoll = Number(await page.locator("#game-root").getAttribute("data-locked-roll"));
+  assert.ok(lockedRoll < 0.001, `side roll must remain locked, got quaternion drift ${lockedRoll}`);
   const initialWheelRotation = Number(await page.locator("#game-root").getAttribute("data-front-wheel-rotation"));
   const initialWorldX = Number(await page.locator("#game-root").getAttribute("data-world-x"));
   const throttle = page.locator('[data-control="throttle"]');
   await throttle.hover();
   await page.mouse.down();
   await page.waitForTimeout(3200);
+  const renderedSamples = await page.evaluate(async () => {
+    const values = [];
+    const start = performance.now();
+    while (performance.now() - start < 900) {
+      await new Promise(requestAnimationFrame);
+      const value = Number(document.querySelector("#game-root")?.getAttribute("data-render-world-x"));
+      if (Number.isFinite(value)) values.push(value);
+    }
+    return values;
+  });
   await page.mouse.up();
+  const frameSteps = renderedSamples.slice(1).map((value, index) => Math.abs(value - renderedSamples[index]));
+  assert.ok(frameSteps.length > 10, "render interpolation must publish continuous frame positions");
+  assert.ok(Math.max(...frameSteps) < 0.45, `rendered movement must not jump by more than 0.45 m per frame, got ${Math.max(...frameSteps).toFixed(3)} m`);
   const speed = Number((await page.locator("#speed").textContent()).match(/\d+/)?.[0] || 0);
   assert.ok(speed > 0, "throttle must accelerate the motorcycle");
   assert.ok(speed <= 50, `motorcycle speed must be physically capped near 49 km/h, got ${speed}`);
