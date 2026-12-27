@@ -33,9 +33,10 @@ try {
   await page.waitForSelector("#loading[hidden]", { timeout: 15000 });
   await page.waitForFunction(() => document.querySelector("#speed")?.textContent?.includes("КМ/Ч"), null, { timeout: 5000 });
   const throttle = page.locator('[data-control="throttle"]');
-  await throttle.dispatchEvent("pointerdown", { pointerId: 1, pointerType: "touch", isPrimary: true, button: 0 });
+  await throttle.hover();
+  await page.mouse.down();
   await page.waitForTimeout(900);
-  await throttle.dispatchEvent("pointerup", { pointerId: 1, pointerType: "touch", isPrimary: true, button: 0 });
+  await page.mouse.up();
   const speed = Number((await page.locator("#speed").textContent()).match(/\d+/)?.[0] || 0);
   assert.ok(speed > 0, "throttle must accelerate the motorcycle");
   assert.deepEqual(errors, [], "prototype must have no browser runtime errors");
