@@ -41,7 +41,7 @@ async function start(): Promise<void> {
     bike.name = "MotorcycleAndRider";
     // The exported model uses Z-up; Blender's glTF exporter converts it to Three.js Y-up.
     // Its wheel centers are at local Y=0.49, so lower the model to align them with the chassis suspension.
-    bike.position.y = -0.70;
+    bike.position.y = -0.91;
     bike.traverse((object) => {
       if (object instanceof THREE.Mesh) {
         object.castShadow = true;
@@ -56,7 +56,7 @@ async function start(): Promise<void> {
 
     const input = new InputRouter(root);
     const spawnX = -72;
-    const spawn = () => ({ x: spawnX, y: mountainHeightAt(spawnX)+1.2, z: 0 });
+    const spawn = () => ({ x: spawnX, y: mountainHeightAt(spawnX)+0.9, z: 0 });
     const restart = () => physics.reset(spawn());
     root.addEventListener("game-restart", restart);
     const resize = (): void => {
