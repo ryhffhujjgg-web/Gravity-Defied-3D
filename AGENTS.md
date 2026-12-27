@@ -16,3 +16,7 @@ For any game-development task, load the `router` skill first and follow the skil
 
 ## Additional game-development roles and workflows
 This project also includes selected specialist definitions and workflow skills from Claude Code Game Studios in `.claude/agents/` and `.claude/skills/`. Use them as supporting role guidance, not as permission to alter the project's design or architecture. For major tasks, coordinate design, implementation, and QA roles, then verify the actual browser build. Do not assume multi-agent execution is available.
+
+
+## Pixel-art VFX skill
+When a task explicitly involves pixel-art visual effects, sprite animations, impact effects, particles, or sprite-sheet export, consult `.claude/skills/pixelfx/SKILL.md` before implementation. This skill is optional and must not be used to impose pixel-art styling on the existing game. Preserve the game's established visual direction unless the user explicitly requests pixel-art effects. Do not copy the full pixelfx library or add runtime dependencies unless needed for the requested task.
