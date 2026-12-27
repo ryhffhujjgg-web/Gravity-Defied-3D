@@ -29,3 +29,13 @@ For explicit requests to create or edit character sprites, animation atlases, tr
 - Copying this skill does not install its separate Python CLI, runtime, credentials, or provider integrations. Verify these separately before claiming execution is available.
 - Never invoke paid API providers, cloud credits, subscriptions, or paid generation services without explicit approval after showing the cost. Prefer free/local workflows; otherwise explain the limitation.
 - aldegad/sprite-gen supplies one skill and no separate agent definitions. Do not claim its agents were installed.
+
+
+## Three.js game skills
+For broad game-development work, start with .claude/skills/threejs-game-director/SKILL.md. It routes to the relevant specialist skills phase-by-phase: gameplay systems, AAA graphics, VFX, UI, debug/profiling, QA/release, and optional 3D/image/audio generation. Load only the specialist skills relevant to the requested task.
+
+- This project currently uses Three.js in a browser, but its existing HTML/JavaScript architecture is authoritative. The imported Vite/TypeScript scaffold is reference material only; never replace the project or migrate it to Vite/TypeScript without explicit approval.
+- Preserve the user's original December 25 visual direction and track profiles. The director's quality defaults do not override the user's constraints.
+- Use supplied QA helpers only where their prerequisites exist. Do not claim tests ran unless actually executed.
+- The 3D, image, and audio provider integrations are optional. No paid API keys, paid generations, cloud credits, or subscriptions may be used without explicit approval after showing the cost. Continue with procedural/local methods where practical.
+- The source repository provides ten skills with agent metadata (agents/openai.yaml), not ten independently running AI agents. Delegate only if the host actually supports it.
