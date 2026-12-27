@@ -128,3 +128,11 @@ Test controls:
 - Left Shift: boost
 
 The generator creates a local editor test scene when executed; the scene has not been generated or opened by this repository automation, and no Unity Editor execution is claimed.
+
+
+## Wheel presentation and test camera
+
+- `MotorcycleWheelVisuals` updates front and rear visual transforms from `WheelCollider.GetWorldPose()` in `LateUpdate`, so mesh position follows suspension travel and rotation follows the simulated wheel.
+- The generated physics scene assigns both WheelCollider and visual references to this component. A 90-degree visual rotation offset aligns Unity cylinder primitives with the wheel axle.
+- `MotorcycleTestCamera` smoothly follows the chassis and keeps it in view while testing acceleration, steering and ramp traversal.
+- These are test-scene presentation helpers; replace the primitive cylinders and chassis with authored motorcycle meshes after the physics layout is validated.
