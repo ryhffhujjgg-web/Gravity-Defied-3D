@@ -80,6 +80,8 @@ public static class CreateMotorcyclePhysicsTestScene
         cameraObject.transform.position = new Vector3(7f, 5f, -8f);
         cameraObject.transform.rotation = Quaternion.LookRotation(new Vector3(0f, 0.8f, 1f));
         camera.fieldOfView = 60f;
+        MotorcycleTestCamera followCamera = cameraObject.AddComponent<MotorcycleTestCamera>();
+        Set(followCamera, "_target", chassis.transform);
 
         GameObject lightObject = new GameObject("Directional Light");
         Light light = lightObject.AddComponent<Light>();
