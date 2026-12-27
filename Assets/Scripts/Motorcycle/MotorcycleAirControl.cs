@@ -25,12 +25,12 @@ namespace Gameplay.Motorcycle
         {
             if (_body == null || grounded) return;
 
-            // Positive throttle pitches the front upward; braking pitches it downward.
+            // In Unity local space (+Z forward), negative X torque raises the front.
             float pitchInput = Mathf.Clamp(input.Throttle - input.Brake * _brakePitchInfluence, -1f, 1f);
             float rollInput = Mathf.Clamp(input.Steer, -1f, 1f);
 
             Vector3 controlTorque =
-                transform.right * (pitchInput * _pitchTorque) -
+                transform.right * (-pitchInput * _pitchTorque) -
                 transform.forward * (rollInput * _rollTorque);
 
             Vector3 localAngularVelocity = transform.InverseTransformDirection(_body.angularVelocity);

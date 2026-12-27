@@ -55,6 +55,7 @@ public static class CreateMotorcyclePhysicsTestScene
         MotorcycleBrakes brakes = chassis.AddComponent<MotorcycleBrakes>();
         MotorcycleSteering steering = chassis.AddComponent<MotorcycleSteering>();
         MotorcycleBalance balance = chassis.AddComponent<MotorcycleBalance>();
+        MotorcycleAirControl airControl = chassis.AddComponent<MotorcycleAirControl>();
         MotorcycleSuspension suspension = chassis.AddComponent<MotorcycleSuspension>();
         MotorcyclePrototypeInputProvider input = chassis.AddComponent<MotorcyclePrototypeInputProvider>();
         MotorcycleController controller = chassis.AddComponent<MotorcycleController>();
@@ -64,6 +65,8 @@ public static class CreateMotorcyclePhysicsTestScene
         Set(brakes, "_rearWheel", rearWheel);
         Set(steering, "_frontWheel", frontWheel);
         Set(balance, "_body", body);
+        Set(airControl, "_body", body);
+        Set(controller, "_airControl", airControl);
         Set(suspension, "_frontWheel", frontWheel);
         Set(suspension, "_rearWheel", rearWheel);
         Set(controller, "_frontWheel", frontWheel);
