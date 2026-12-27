@@ -106,30 +106,105 @@ func _build_environment() -> void:
     add_child(sun)
 
 func _build_track() -> void:
-    var ground := StaticBody3D.new()
-    ground.name = "Ground"
-    ground.position.y = -0.5
-    add_child(ground)
+    # A continuous raised dirt trail instead of the original empty test plane.
+    var st := SurfaceTool.new()
+    st.begin(Mesh.PRIMITIVE_TRIANGLES)
+    var segments := 110
+    var step := track_length / float(segments)
+    for i in range(segments):
+        var z0 := -float(i) * step
+        var z1 := -float(i + 1) * step
+        var x0 := sin(float(i) * 0.105) * 5.0
+        var x1 := sin(float(i + 1) * 0.105) * 5.0
+        var y0 := 0.12 + sin(float(i) * 0.075) * 0.8 + float(i) * 0.006
+        var y1 := 0.12 + sin(float(i + 1) * 0.075) * 0.8 + float(i + 1) * 0.006
+        var l0 := Vector3(x0 - 6.5, y0, z0)
+        var r0 := Vector3(x0 + 6.5, y0, z0)
+        var l1 := Vector3(x1 - 6.5, y1, z1)
+        var r1 := Vector3(x1 + 6.5, y1, z1)
+        var shade := 0.92 + float(i % 5) * 0.025
+        var dirt := Color(0.49 * shade, 0.33 * shade, 0.18 * shade)
+        st.set_color(dirt); st.set_normal(Vector3.UP); st.add_vertex(l0)
+        st.set_color(dirt); st.set_normal(Vector3.UP); st.add_vertex(r0)
+        st.set_color(dirt); st.set_normal(Vector3.UP); st.add_vertex(l1)
+        st.set_color(dirt); st.set_normal(Vector3.UP); st.add_vertex(r0)
+        st.set_color(dirt); st.set_normal(Vector3.UP); st.add_vertex(r1)
+        st.set_color(dirt); st.set_normal(Vector3.UP); st.add_vertex(l1)
+    var road_mesh := st.commit()
+    var road_body := StaticBody3D.new()
+    road_body.name = "MountainTrail"
+    add_child(road_body)
+    var road_visual := MeshInstance3D.new()
+    road_visual.mesh = road_mesh
+    var road_material := _material(Color.WHITE, 1.0, 0.0)
+    road_material.vertex_color_use_as_albedo = true
+    road_visual.material_override = road_material
+    road_body.add_child(road_visual)
+    var road_collision := CollisionShape3D.new()
+    road_collision.shape = road_mesh.create_trimesh_shape()
+    road_body.add_child(road_collision)
 
-    var ground_mesh := MeshInstance3D.new()
-    var plane := PlaneMesh.new()
-    plane.size = Vector2(90.0, track_length)
-    ground_mesh.mesh = plane
-    var ground_material := StandardMaterial3D.new()
-    ground_material.albedo_color = Color(0.24, 0.29, 0.25)
-    ground_material.roughness = 0.95
-    ground_mesh.material_override = ground_material
-    ground.add_child(ground_mesh)
+    # Lower valley floor and distant alpine silhouettes.
+    var valley := StaticBody3D.new()
+    valley.position.y = -3.3
+    add_child(valley)
+    var valley_mesh := MeshInstance3D.new()
+    var valley_plane := PlaneMesh.new()
+    valley_plane.size = Vector2(190.0, track_length + 30.0)
+    valley_mesh.mesh = valley_plane
+    valley_mesh.material_override = _material(Color(0.29, 0.36, 0.32), 1.0, 0.0)
+    valley.add_child(valley_mesh)
+    var valley_collision := CollisionShape3D.new()
+    var valley_shape := BoxShape3D.new()
+    valley_shape.size = Vector3(190.0, 1.0, track_length + 30.0)
+    valley_collision.shape = valley_shape
+    valley.add_child(valley_collision)
+    _build_mountain_scenery()
 
-    var ground_collision := CollisionShape3D.new()
-    var ground_shape := BoxShape3D.new()
-    ground_shape.size = Vector3(90.0, 1.0, track_length)
-    ground_collision.shape = ground_shape
-    ground.add_child(ground_collision)
-
-    _add_track_box("Ramp_01", Vector3(0, 0.12, -18), Vector3(7, 0.7, 8), Vector3(-10, 0, 0), Color(0.43, 0.39, 0.31))
-    _add_track_box("Landing_01", Vector3(0, -0.08, -34), Vector3(10, 0.35, 14), Vector3.ZERO, Color(0.35, 0.38, 0.34))
-    _add_track_box("Platform_01", Vector3(0, 0.35, -53), Vector3(6, 0.7, 5), Vector3.ZERO, Color(0.42, 0.36, 0.27))
+func _build_mountain_scenery() -> void:
+    var rng := RandomNumberGenerator.new()
+    rng.seed = 73421
+    var rock_colors: Array[Color] = [Color(0.20, 0.23, 0.22), Color(0.31, 0.31, 0.28), Color(0.39, 0.36, 0.29)]
+    for i in range(82):
+        var z := -rng.randf_range(7.0, track_length - 4.0)
+        var side := -1.0 if i % 2 == 0 else 1.0
+        var x := side * rng.randf_range(8.5, 25.0)
+        var y := 0.1 + sin(absf(z) * 0.075) * 0.8 + absf(z) * 0.006
+        if i % 3 == 0:
+            var trunk := MeshInstance3D.new()
+            var trunk_mesh := CylinderMesh.new()
+            trunk_mesh.top_radius = 0.13
+            trunk_mesh.bottom_radius = 0.21
+            trunk_mesh.height = rng.randf_range(2.0, 3.3)
+            trunk.mesh = trunk_mesh
+            trunk.position = Vector3(x, y + trunk_mesh.height * 0.5, z)
+            trunk.material_override = _material(Color(0.24, 0.17, 0.12), 1.0, 0.0)
+            add_child(trunk)
+            var crown := MeshInstance3D.new()
+            var crown_mesh := PrismMesh.new()
+            crown_mesh.size = Vector3(rng.randf_range(2.0, 3.2), rng.randf_range(3.0, 4.8), rng.randf_range(2.0, 3.2))
+            crown.mesh = crown_mesh
+            crown.position = Vector3(x, y + trunk_mesh.height + 1.0, z)
+            crown.material_override = _material(Color(0.12, 0.22, 0.19), 1.0, 0.0)
+            add_child(crown)
+        else:
+            var rock := MeshInstance3D.new()
+            var rock_mesh := SphereMesh.new()
+            rock_mesh.radius = rng.randf_range(0.6, 1.6)
+            rock_mesh.height = rock_mesh.radius * 1.35
+            rock.mesh = rock_mesh
+            rock.position = Vector3(x, y + rock_mesh.radius * 0.35, z)
+            rock.scale = Vector3(rng.randf_range(1.0, 1.8), rng.randf_range(0.65, 1.1), rng.randf_range(0.9, 1.6))
+            rock.material_override = _material(rock_colors[rng.randi_range(0, rock_colors.size() - 1)], 1.0, 0.0)
+            add_child(rock)
+    for i in range(14):
+        var mountain := MeshInstance3D.new()
+        var mountain_mesh := PrismMesh.new()
+        mountain_mesh.size = Vector3(rng.randf_range(18.0, 34.0), rng.randf_range(22.0, 48.0), rng.randf_range(14.0, 25.0))
+        mountain.mesh = mountain_mesh
+        mountain.position = Vector3(rng.randf_range(-72.0, 72.0), 8.0, -rng.randf_range(50.0, 240.0))
+        mountain.material_override = _material(Color(0.16 + rng.randf() * 0.08, 0.22 + rng.randf() * 0.08, 0.22 + rng.randf() * 0.07), 1.0, 0.0)
+        add_child(mountain)
 
 func _add_track_box(node_name: String, position: Vector3, size: Vector3, rotation: Vector3, color: Color) -> void:
     var body := StaticBody3D.new()
@@ -158,7 +233,7 @@ func _build_bike() -> void:
     bike = RigidBody3D.new()
     bike.name = "Motorcycle"
     bike.mass = 185.0
-    bike.position = Vector3(0, 1.7, 5)
+    bike.position = Vector3(0, 1.65, -3)
     bike.linear_damp = 0.08
     bike.angular_damp = 1.25
     bike.continuous_cd = true
@@ -252,7 +327,7 @@ func _material(color: Color, roughness: float, metallic: float) -> StandardMater
 func _build_camera() -> void:
     camera = Camera3D.new()
     camera.name = "FollowCamera"
-    camera.position = Vector3(0, 4.2, 10.5)
+    camera.position = Vector3(4.0, 4.0, 9.5)
     camera.fov = 72.0
     camera.current = true
     add_child(camera)
@@ -262,7 +337,7 @@ func _update_camera(delta: float) -> void:
     if not is_instance_valid(camera):
         return
     var target := bike.global_position + Vector3(0, 0.55, 0)
-    var desired := bike.global_position + bike.global_transform.basis.z * 7.8 + Vector3(0, 3.1, 0)
+    var desired := bike.global_position + bike.global_transform.basis.z * 8.8 + Vector3(4.2, 3.4, 0)
     camera.global_position = camera.global_position.lerp(desired, 1.0 - exp(-3.8 * delta))
     camera.look_at(target, Vector3.UP)
 
