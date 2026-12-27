@@ -62,9 +62,11 @@ try {
   assert.ok(await page.locator("#restart").count(), "restart control must be available");
   await page.locator("#restart").click();
   await page.waitForFunction(() => {
-    const value = document.querySelector("#speed")?.textContent || "";
-    return Number(value.match(/\d+/)?.[0] || 0) <= 1;
-  }, null, { timeout: 2000 });
+    const root = document.querySelector("#game-root");
+    const x = Number(root?.getAttribute("data-world-x"));
+    const speed = document.querySelector("#speed")?.textContent || "";
+    return Number.isFinite(x) && Math.abs(x - (-72)) < 0.5 && Number(speed.match(/\d+/)?.[0] || 0) <= 1;
+  }, null, { timeout: 4000 });
   await page.setViewportSize({ width: 390, height: 844 });
   assert.ok(await page.locator("#controls").isVisible(), "mobile controls must remain visible in portrait");
   assert.ok(await page.locator("#restart").isVisible(), "mobile restart control must remain visible in portrait");
