@@ -71,6 +71,22 @@ jobs:
           EOF
           test -d "$ANDROID_HOME/platform-tools"
           test -x "$JAVA_HOME/bin/java"
+      - name: Generate Android debug keystore
+        run: |
+          set -euo pipefail
+          keytool -genkeypair -v \
+            -keystore "$RUNNER_TEMP/android-debug.keystore" \
+            -storepass android \
+            -alias androiddebugkey \
+            -keypass android \
+            -keyalg RSA -keysize 2048 -validity 10000 \
+            -dname "CN=Android Debug,O=Android,C=US"
+          {
+            echo "GODOT_ANDROID_KEYSTORE_DEBUG_PATH=$RUNNER_TEMP/android-debug.keystore"
+            echo "GODOT_ANDROID_KEYSTORE_DEBUG_USER=androiddebugkey"
+            echo "GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD=android"
+          } >> "$GITHUB_ENV"
+          test -s "$RUNNER_TEMP/android-debug.keystore"
       - name: Export Android APK
         run: |
           set -euo pipefail
