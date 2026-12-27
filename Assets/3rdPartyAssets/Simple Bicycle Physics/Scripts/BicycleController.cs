@@ -176,6 +176,7 @@ namespace SBPScripts
         private float _lastSpeed;
         private float _currentSpeed;
         private bool _isPaused;
+        private bool _brakeRequested;
         private float _airTimeSeconds;
         private bool _lastFrameAirborne;
         public event Action Landed;
@@ -271,6 +272,7 @@ namespace SBPScripts
 
             currentTopSpeed = CalculateCurrentTopSpeed(_isSprinting);
             ApplyAccelerationForces(_currentSpeed, !isAirborne && !isBunnyHopping);
+            ApplyBrakeForce();
             PositionCenterOfForce(stuntMode);
             RotateGearStars();
             UpdateVisuals(_currentSpeed);
@@ -404,6 +406,14 @@ namespace SBPScripts
         {
             fPhysicsWheel.transform.rotation = Quaternion.Euler(transform.rotation.eulerAngles.x, 
                 _transform.rotation.eulerAngles.y + angle * SteerInput + oscillationSteerEffect, 0);
+        }
+
+        private void ApplyBrakeForce()
+        {
+            if (!_brakeRequested || isMovingBackwards || isAirborne) return;
+
+            float brakeStrength = accelerationCurve.Evaluate(AccelerationInput) * _brakeMultiplier;
+            Rigidbody.AddForce(-_transform.forward * brakeStrength);
         }
 
         private void ApplyAccelerationForces(float currentSpeed, bool isGrounded)
@@ -545,10 +555,7 @@ namespace SBPScripts
 
                 _isSprinting = inputs.SprintHit;
 
-                if (inputs.BrakesHit && isMovingBackwards == false && !isAirborne)
-                {
-                    Rigidbody.AddForce(-transform.forward * (accelerationCurve.Evaluate(AccelerationInput) * _brakeMultiplier * Time.deltaTime)); 
-                }
+                _brakeRequested = inputs.BrakesHit;
                 
                 if (WayPointSystem.recordingState == WayPointSystem.RecordingState.Record)
                 {
