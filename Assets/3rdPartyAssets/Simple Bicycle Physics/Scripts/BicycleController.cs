@@ -548,16 +548,16 @@ namespace SBPScripts
 
             if (WayPointSystem.recordingState == WayPointSystem.RecordingState.DoNothing || WayPointSystem.recordingState == WayPointSystem.RecordingState.Record)
             {
-                InputValues inputs = _inputProvider.GetCurrentInput(transform);
-                
-                CustomInput(inputs.Steer, ref SteerInput, 5, 5, true);
-                CustomInput(inputs.Acceleration, ref AccelerationInput, 1, 1, true);
-                CustomInput(inputs.Steer, ref LeanInput, 1, 1, false);
-                CustomInput(inputs.Acceleration, ref rawAccelerationInput, 1, 1, true);
+                InputValues legacyInput = _inputProvider.GetCurrentInput(transform);
+                VehicleInputCommand input = VehicleInputCommand.FromBikeInput(legacyInput);
 
-                _isSprinting = inputs.SprintHit;
+                CustomInput(input.Steer, ref SteerInput, 5, 5, true);
+                CustomInput(input.Throttle, ref AccelerationInput, 1, 1, true);
+                CustomInput(input.Steer, ref LeanInput, 1, 1, false);
+                CustomInput(input.Throttle, ref rawAccelerationInput, 1, 1, true);
 
-                _brakeRequested = inputs.BrakesHit;
+                _isSprinting = input.Boost;
+                _brakeRequested = input.Brake > 0f;
                 
                 if (WayPointSystem.recordingState == WayPointSystem.RecordingState.Record)
                 {
