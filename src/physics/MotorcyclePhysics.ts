@@ -40,7 +40,7 @@ export class MotorcyclePhysics {
     );
     this.world.createCollider(
       RAPIER.ColliderDesc.cuboid(0.70, 0.22, 0.27)
-        .setDensity(3500)
+        .setDensity(250)
         .setFriction(1.0),
       this.chassis,
     );
