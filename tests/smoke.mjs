@@ -111,7 +111,8 @@ try {
       window.__gdDiagnostics.terrainHeight(i * window.__gdDiagnostics.trackLength() / 99)))
   }));
   assert.equal(terrainState.scaleY, 0.04, "original Gravity Defied vertical scale must be preserved");
-  assert.ok(terrainState.terrainRange > 2.4 && terrainState.terrainRange < 2.7, "the first original level must retain its measured vertical profile");
+  assert.ok(terrainState.terrainRange > 7.5 && terrainState.terrainRange < 8.0, "the complete original Intro profile must remain unflattened from its first to last point");
+  assert.ok(Math.abs(await page.evaluate(() => window.__gdDiagnostics.trackLength()) - 47.12) < 0.001, "Intro must span the complete original point range");
   assert.equal(await page.evaluate(() => window.__gdDiagnostics?.trackCount()), 1, "only the reference level must be selectable during prototype work");
   assert.equal(await page.evaluate(() => window.__gdDiagnostics?.cameraType()), "orthographic", "reference level must use a stable side-view camera");
   assert.equal(await page.evaluate(() => window.__gdDiagnostics?.cameraViewHeight), 17, "reference camera framing must use a fixed world-space height");
