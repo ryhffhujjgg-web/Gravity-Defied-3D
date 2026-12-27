@@ -21,6 +21,8 @@ jobs:
   build:
     name: Build Android APK
     runs-on: ubuntu-latest
+    env:
+      UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -29,8 +31,6 @@ jobs:
 
       - name: Explain missing Unity license
         if: ${{ env.UNITY_LICENSE == '' }}
-        env:
-          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
         run: |
           echo "::warning::UNITY_LICENSE secret is not configured. Unity cannot be launched in batch mode without a valid license."
           {
@@ -44,8 +44,6 @@ jobs:
       - name: Build APK with Unity 2021.3.5f1
         if: ${{ env.UNITY_LICENSE != '' }}
         uses: game-ci/unity-builder@v4
-        env:
-          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
         with:
           unityVersion: 2021.3.5f1
           targetPlatform: Android
