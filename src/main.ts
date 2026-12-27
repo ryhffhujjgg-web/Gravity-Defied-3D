@@ -53,6 +53,7 @@ async function start(): Promise<void> {
       .map((name) => bike.getObjectByName(name))
       .filter((object): object is THREE.Object3D => object !== undefined);
     if (wheels.length !== 2) throw new Error("В GLB-модели не найдены оба колеса.");
+    root.dataset.modelLoaded = "true";
 
     const input = new InputRouter(root);
     const spawnX = -72;
