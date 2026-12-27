@@ -67,12 +67,12 @@ namespace Inputs
 
         private bool GetBrakesHit()
         {
-            return _playerNewInput.Player.Brake.IsPressed();
+            return _playerNewInput.Player.Brake.IsPressed() || TouchBikeButton.IsPressed(TouchBikeAction.Brake);
         }
         
         private bool GetSprintHit()
         {
-            return _playerNewInput.Player.Sprint.IsPressed();
+            return _playerNewInput.Player.Sprint.IsPressed() || TouchBikeButton.IsPressed(TouchBikeAction.Sprint);
         }
     }
 }
