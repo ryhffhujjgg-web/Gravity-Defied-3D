@@ -52,7 +52,7 @@ export class MotorcyclePhysics {
         .setAngularDamping(8.0)
         // Trials gameplay is a side-view balance model: prevent lateral roll and yaw.
         // Pitch around Z remains free for front/back balance and jumps.
-        .setEnabledRotations(false, false, true)
+        .enabledRotations(false, false, true)
         .setCanSleep(false),
     );
     this.world.createCollider(
