@@ -181,7 +181,13 @@ func _build_bike() -> void:
     _add_colored_box("FuelTank", Vector3(0, 0.35, -0.16), Vector3(0.48, 0.32, 0.55), Color(0.88, 0.09, 0.045))
     _add_colored_box("Seat", Vector3(0, 0.37, 0.34), Vector3(0.42, 0.13, 0.52), Color(0.035, 0.04, 0.045))
     _add_colored_box("Engine", Vector3(0, -0.10, 0.02), Vector3(0.38, 0.48, 0.48), Color(0.18, 0.20, 0.22))
+    _add_colored_box("FrontForkLeft", Vector3(-0.15, -0.04, -0.54), Vector3(0.075, 0.82, 0.075), Color(0.58, 0.62, 0.66))
+    _add_colored_box("FrontForkRight", Vector3(0.15, -0.04, -0.54), Vector3(0.075, 0.82, 0.075), Color(0.58, 0.62, 0.66))
+    _add_colored_box("RearSwingarmLeft", Vector3(-0.17, -0.25, 0.42), Vector3(0.07, 0.13, 0.70), Color(0.28, 0.31, 0.34))
+    _add_colored_box("RearSwingarmRight", Vector3(0.17, -0.25, 0.42), Vector3(0.07, 0.13, 0.70), Color(0.28, 0.31, 0.34))
     _add_colored_box("RiderBody", Vector3(0, 0.72, 0.12), Vector3(0.32, 0.58, 0.30), Color(0.09, 0.16, 0.24))
+    _add_colored_box("RiderArmLeft", Vector3(-0.25, 0.63, -0.28), Vector3(0.10, 0.12, 0.58), Color(0.10, 0.17, 0.25))
+    _add_colored_box("RiderArmRight", Vector3(0.25, 0.63, -0.28), Vector3(0.10, 0.12, 0.58), Color(0.10, 0.17, 0.25))
     _add_colored_sphere("Helmet", Vector3(0, 1.12, -0.06), 0.22, Color(0.92, 0.35, 0.045))
 
     front_wheel = _make_wheel(Vector3(0, -0.38, -WHEELBASE * 0.5))
@@ -193,7 +199,7 @@ func _make_suspension_ray(node_name: String, offset: Vector3) -> RayCast3D:
     var ray := RayCast3D.new()
     ray.name = node_name
     ray.position = offset
-    ray.target_position = Vector3(0, -0.92, 0)
+    ray.target_position = Vector3(0, -1.65, 0)
     ray.exclude_parent = true
     ray.add_exception(bike)
     bike.add_child(ray)
@@ -261,7 +267,7 @@ func _update_camera(delta: float) -> void:
 func _update_wheel(ray: RayCast3D, wheel: MeshInstance3D, delta: float) -> void:
     if ray.is_colliding():
         var hit_point := ray.get_collision_point()
-        var target_position := ray.to_local(hit_point) + Vector3(0, WHEEL_RADIUS, 0)
+        var target_position := bike.to_local(hit_point) + Vector3(0, WHEEL_RADIUS, 0)
         wheel.position = wheel.position.lerp(target_position, 1.0 - exp(-18.0 * delta))
     else:
         wheel.position.y = move_toward(wheel.position.y, -0.58, delta * 1.8)
