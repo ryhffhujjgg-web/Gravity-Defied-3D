@@ -18,3 +18,9 @@ This project uses selected Claude Code Game Studios agent definitions and workfl
 
 ## Pixel-art effects
 For requests involving pixel-art VFX, sprite animation, particles, or sprite-sheet export, read `.claude/skills/pixelfx/SKILL.md`. This is a task-specific skill, not a direction to convert the game's existing art style. Keep the current art direction unless the user asks for a pixel-art treatment.
+
+
+## Sprite generation
+For explicit sprite, animation-atlas, transparent-sheet, motion-loop, prop, or 2D scene-asset tasks, read `.claude/skills/sprite-gen/SKILL.md` and the relevant bundled docs. This skill does not change the game's art direction by default.
+
+The sprite-gen Python CLI and provider integrations are not installed merely by copying this skill. Verify the runtime before attempting execution. Do not use paid API providers, cloud credits, or subscriptions without explicit user approval after stating the cost. The source repository contains no separate agent definitions, so do not claim sprite-gen agents were installed.
