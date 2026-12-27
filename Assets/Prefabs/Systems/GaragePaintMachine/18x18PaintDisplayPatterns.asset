@@ -1,0 +1,188 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9e80cc822a684c77a15cba4ee3ab34e4, type: 3}
+  m_Name: 18x18PaintDisplayPatterns
+  m_EditorClassIdentifier: 
+  _cellSize: {x: 18, y: 18}
+  _selectionFrame:
+    gridSize: {x: 18, y: 18}
+    cellSize: {x: 16, y: 16}
+    cells:
+    - row: 000101010000000001010000000001010100
+    - row: 010101010000000001010000000001010101
+    - row: 010100000000000000000000000000000101
+    - row: 010100000000000000000000000000000101
+    - row: 000000000000000000000000000000000000
+    - row: 000000000000000000000000000000000000
+    - row: 000000000000000000000000000000000000
+    - row: 000000000000000000000000000000000000
+    - row: 010100000000000000000000000000000101
+    - row: 010100000000000000000000000000000101
+    - row: 000000000000000000000000000000000000
+    - row: 000000000000000000000000000000000000
+    - row: 000000000000000000000000000000000000
+    - row: 000000000000000000000000000000000000
+    - row: 010100000000000000000000000000000101
+    - row: 010100000000000000000000000000000101
+    - row: 010101010000000001010000000001010101
+    - row: 000101010000000001010000000001010100
+  _arrowRight:
+    gridSize: {x: 10, y: 5}
+    cellSize: {x: 16, y: 16}
+    cells:
+    - row: 00000000000000010000
+    - row: 00000000000000010100
+    - row: 01010101010101010101
+    - row: 00000000000000010100
+    - row: 00000000000000010000
+  _arrowLeft:
+    gridSize: {x: 10, y: 5}
+    cellSize: {x: 16, y: 16}
+    cells:
+    - row: 00000100000000000000
+    - row: 00010100000000000000
+    - row: 01010101010101010101
+    - row: 00010100000000000000
+    - row: 00000100000000000000
+  _arrowDown:
+    gridSize: {x: 7, y: 7}
+    cellSize: {x: 16, y: 16}
+    cells:
+    - row: 00000101010000
+    - row: 00000101010000
+    - row: 00000101010000
+    - row: 01010101010101
+    - row: 00010101010100
+    - row: 00000101010000
+    - row: 00000001000000
+  _characterPatternSize: {x: 4, y: 7}
+  _zero:
+    gridSize: {x: 4, y: 7}
+    cellSize: {x: 16, y: 16}
+    cells:
+    - row: 00010100
+    - row: 01000001
+    - row: 01000001
+    - row: 01000001
+    - row: 01000001
+    - row: 01000001
+    - row: 00010100
+  _one:
+    gridSize: {x: 4, y: 7}
+    cellSize: {x: 16, y: 16}
+    cells:
+    - row: 00000100
+    - row: 00010100
+    - row: 01000100
+    - row: 00000100
+    - row: 00000100
+    - row: 00000100
+    - row: 00010101
+  _two:
+    gridSize: {x: 4, y: 7}
+    cellSize: {x: 16, y: 16}
+    cells:
+    - row: 00010100
+    - row: 01000001
+    - row: 00000001
+    - row: 00000100
+    - row: 00010000
+    - row: 01000000
+    - row: 01010101
+  _three:
+    gridSize: {x: 4, y: 7}
+    cellSize: {x: 16, y: 16}
+    cells:
+    - row: 00010100
+    - row: 01000001
+    - row: 00000001
+    - row: 00010100
+    - row: 00000001
+    - row: 01000001
+    - row: 00010100
+  _four:
+    gridSize: {x: 4, y: 7}
+    cellSize: {x: 16, y: 16}
+    cells:
+    - row: 01000001
+    - row: 01000001
+    - row: 01000001
+    - row: 01010101
+    - row: 00000001
+    - row: 00000001
+    - row: 00000001
+  _five:
+    gridSize: {x: 4, y: 7}
+    cellSize: {x: 16, y: 16}
+    cells:
+    - row: 01010101
+    - row: 01000000
+    - row: 01010100
+    - row: 01000001
+    - row: 00000001
+    - row: 01000001
+    - row: 00010100
+  _six:
+    gridSize: {x: 4, y: 7}
+    cellSize: {x: 16, y: 16}
+    cells:
+    - row: 00010100
+    - row: 01000001
+    - row: 01000000
+    - row: 01010100
+    - row: 01000001
+    - row: 01000001
+    - row: 00010100
+  _seven:
+    gridSize: {x: 4, y: 7}
+    cellSize: {x: 16, y: 16}
+    cells:
+    - row: 01010101
+    - row: 01000001
+    - row: 00000001
+    - row: 00010100
+    - row: 00000101
+    - row: 00010000
+    - row: 00010000
+  _eight:
+    gridSize: {x: 4, y: 7}
+    cellSize: {x: 16, y: 16}
+    cells:
+    - row: 00010100
+    - row: 01000001
+    - row: 01000001
+    - row: 00010100
+    - row: 01000001
+    - row: 01000001
+    - row: 00010100
+  _nine:
+    gridSize: {x: 4, y: 7}
+    cellSize: {x: 16, y: 16}
+    cells:
+    - row: 00010100
+    - row: 01000001
+    - row: 01000001
+    - row: 00010101
+    - row: 00000001
+    - row: 01000001
+    - row: 00010100
+  _dollans:
+    gridSize: {x: 4, y: 7}
+    cellSize: {x: 16, y: 16}
+    cells:
+    - row: 00010000
+    - row: 01010100
+    - row: 00000100
+    - row: 00010000
+    - row: 01000000
+    - row: 01010100
+    - row: 00010000
