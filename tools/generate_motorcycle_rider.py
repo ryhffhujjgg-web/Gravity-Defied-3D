@@ -124,7 +124,7 @@ uv("Front fender",(.96,0,1.02),(.58,.19,.055),RED)
 uv("Rear fender",(-1.0,0,1.1),(.48,.18,.055),WHITE)
 # Front fork and triple clamps.
 for s in (-1,1):
-    cyl_between("Fork lower gold",(.9,s*.14,.55),(.55,s*.14,1.35),.055,GOLD,.24,.045)
+    cyl_between("Fork lower gold",(.9,s*.14,.55),(.55,s*.14,1.35),.055,GOLD,vertices=24,r2=.045)
     cyl_between("Fork upper stanchion",(.55,s*.14,1.12),(.48,s*.14,1.48),.035,METAL)
     cyl_between("Handlebar grip",(.43,s*.12,1.47),(.43,s*.36,1.47),.035,BLACK)
 cyl_between("Handlebar",(.43,-.38,1.47),(.43,.38,1.47),.025,METAL)
