@@ -6,7 +6,8 @@
     "dev": "vite --host 0.0.0.0",
     "build": "vite build",
     "typecheck": "tsc --noEmit",
-    "test:smoke": "node tests/smoke.mjs && node tests/prototype-smoke.mjs"
+    "test:smoke": "node tests/prototype-smoke.mjs",
+    "test:smoke:legacy": "node tests/smoke.mjs"
   },
   "dependencies": {
     "@dimforge/rapier3d-compat": "0.19.3",
