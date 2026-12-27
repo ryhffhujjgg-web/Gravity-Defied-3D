@@ -40,6 +40,7 @@ export class InputRouter {
       button.addEventListener("pointercancel", release);
       button.addEventListener("lostpointercapture", release);
     });
+    root.querySelector<HTMLButtonElement>("#restart")?.addEventListener("click", this.onRestart);
   }
 
   dispose(): void {
@@ -47,10 +48,19 @@ export class InputRouter {
     window.removeEventListener("keyup", this.onKeyUp);
     window.removeEventListener("blur", this.releaseAll);
     document.removeEventListener("visibilitychange", this.onVisibilityChange);
+    this.root.querySelector<HTMLButtonElement>("#restart")?.removeEventListener("click", this.onRestart);
     this.releaseAll();
   }
 
+  private readonly onRestart = (): void => {
+    this.root.dispatchEvent(new CustomEvent("game-restart"));
+  };
+
   private readonly onKeyDown = (event: KeyboardEvent): void => {
+    if (event.code === "KeyR") {
+      this.onRestart();
+      return;
+    }
     const control = this.keyMap[event.code];
     if (control) {
       event.preventDefault();
