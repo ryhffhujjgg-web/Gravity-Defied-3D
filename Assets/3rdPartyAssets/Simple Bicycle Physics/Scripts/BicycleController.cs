@@ -254,7 +254,8 @@ namespace SBPScripts
             {
                 _airTimeSeconds = 0;
             }
-            if(_lastFrameAirborne && !isAirborne) Landed.Invoke();
+            // A landing can occur before any listener has subscribed.
+            if (_lastFrameAirborne && !isAirborne) Landed?.Invoke();
             _lastFrameAirborne = isAirborne;
         }
 
