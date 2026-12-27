@@ -37,7 +37,7 @@ export function createMountainLevel(world: RAPIER.World): MountainLevel {
       if (ix < SEGMENTS && iz < ACROSS) {
         const a = ix * (ACROSS + 1) + iz;
         const b = a + ACROSS + 1;
-        indices.push(a, b, a + 1, b, b + 1, a + 1);
+        indices.push(a, a + 1, b, b, a + 1, b + 1);
       }
     }
   }
@@ -80,7 +80,7 @@ export function createMountainLevel(world: RAPIER.World): MountainLevel {
     }
     if (i < SEGMENTS) {
       const a = i * 2;
-      roadIndices.push(a, a + 2, a + 1, a + 1, a + 2, a + 3);
+      roadIndices.push(a, a + 1, a + 2, a + 2, a + 1, a + 3);
     }
   }
   roadGeometry.setAttribute("position", new THREE.Float32BufferAttribute(roadPositions, 3));
