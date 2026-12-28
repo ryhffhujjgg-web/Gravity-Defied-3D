@@ -6,6 +6,7 @@ on:
     branches: [godot-android-port]
     paths:
       - "Godot/**"
+      - "Assets/Audio/**"
       - ".github/workflows/godot-android.yml"
 
 permissions:
