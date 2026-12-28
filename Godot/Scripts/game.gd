@@ -55,6 +55,14 @@ var _previous_forward_speed: float = 0.0
 var _rider_pitch_feedback: float = 0.0
 var _was_grounded: bool = false
 var _landing_reaction: float = 0.0
+var race_state: String = "READY"
+var race_elapsed: float = 0.0
+var race_best_time: float = 0.0
+var race_timer_label: Label
+var race_status_label: Label
+var race_result_label: Label
+var race_action_button: Button
+var race_overlay: PanelContainer
 
 func _ready() -> void:
     Engine.max_fps = 60
@@ -67,6 +75,8 @@ func _ready() -> void:
     _build_tire_marks()
     _build_camera()
     _build_hud()
+    _build_race_overlay()
+    _load_race_record()
     _build_touch_controls()
     DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
 
@@ -75,12 +85,20 @@ func _exit_tree() -> void:
         Input.action_release(str(action))
     held_actions.clear()
 
+func _process(delta: float) -> void:
+    if race_state == "RUNNING":
+        race_elapsed += delta
+        _update_race_timer()
+
 func _physics_process(delta: float) -> void:
     if not is_instance_valid(bike):
         return
 
     var throttle := maxf(Input.get_action_strength("throttle"), 1.0 if held_actions.get("throttle", false) else 0.0)
     var brake := maxf(Input.get_action_strength("brake"), 1.0 if held_actions.get("brake", false) else 0.0)
+    if race_state != "RUNNING":
+        throttle = 0.0
+        brake = 0.0
     var steer := maxf(Input.get_action_strength("steer_right"), 1.0 if held_actions.get("steer_right", false) else 0.0) - maxf(Input.get_action_strength("steer_left"), 1.0 if held_actions.get("steer_left", false) else 0.0)
     var lean := maxf(Input.get_action_strength("lean_forward"), 1.0 if held_actions.get("lean_forward", false) else 0.0) - maxf(Input.get_action_strength("lean_back"), 1.0 if held_actions.get("lean_back", false) else 0.0)
 
@@ -189,6 +207,8 @@ func _physics_process(delta: float) -> void:
 
     _distance_travelled += bike.global_position.distance_to(_last_bike_position)
     _last_bike_position = bike.global_position
+    if race_state == "RUNNING" and progress_t >= 0.995 and absf(bike.global_position.x - road_point.x) <= ROAD_WIDTH * 0.5 + 1.0 and bike.global_position.y >= road_point.y - 0.8:
+        _finish_race()
     if is_instance_valid(speed_label):
         speed_label.text = "%03d  KM/H" % int(speed * 3.6)
     if is_instance_valid(distance_label):
@@ -1454,6 +1474,120 @@ func _build_hud() -> void:
     hint.add_theme_font_size_override("font_size", 12)
     hint.add_theme_color_override("font_color", Color(0.82, 0.87, 0.89))
     layer.add_child(hint)
+    race_timer_label = Label.new()
+    race_timer_label.text = "TIME  00:00.00"
+    race_timer_label.position = Vector2(28.0, 190.0)
+    race_timer_label.add_theme_font_size_override("font_size", 18)
+    race_timer_label.add_theme_color_override("font_color", Color(0.98, 0.84, 0.48))
+    race_timer_label.add_theme_constant_override("outline_size", 3)
+    race_timer_label.add_theme_color_override("font_outline_color", Color(0.03, 0.045, 0.055, 0.82))
+    layer.add_child(race_timer_label)
+
+func _build_race_overlay() -> void:
+    var layer := CanvasLayer.new()
+    layer.name = "RaceFlow"
+    layer.layer = 5
+    add_child(layer)
+    race_overlay = PanelContainer.new()
+    race_overlay.name = "RaceStartFinishPanel"
+    race_overlay.anchor_left = 0.5
+    race_overlay.anchor_top = 0.5
+    race_overlay.anchor_right = 0.5
+    race_overlay.anchor_bottom = 0.5
+    race_overlay.position = Vector2(-210.0, -116.0)
+    race_overlay.custom_minimum_size = Vector2(420.0, 232.0)
+    var panel_style := StyleBoxFlat.new()
+    panel_style.bg_color = Color(0.018, 0.032, 0.045, 0.92)
+    panel_style.border_color = Color(0.75, 0.62, 0.34, 0.88)
+    panel_style.set_border_width_all(1)
+    panel_style.corner_radius_top_left = 18
+    panel_style.corner_radius_top_right = 18
+    panel_style.corner_radius_bottom_left = 18
+    panel_style.corner_radius_bottom_right = 18
+    panel_style.content_margin_left = 24
+    panel_style.content_margin_right = 24
+    panel_style.content_margin_top = 20
+    panel_style.content_margin_bottom = 20
+    race_overlay.add_theme_stylebox_override("panel", panel_style)
+    layer.add_child(race_overlay)
+    var content := VBoxContainer.new()
+    content.alignment = BoxContainer.ALIGNMENT_CENTER
+    content.add_theme_constant_override("separation", 12)
+    race_overlay.add_child(content)
+    race_status_label = Label.new()
+    race_status_label.text = "ALPINE PASS  /  STAGE 01"
+    race_status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    race_status_label.add_theme_font_size_override("font_size", 15)
+    race_status_label.add_theme_color_override("font_color", Color(0.82, 0.87, 0.88))
+    content.add_child(race_status_label)
+    race_result_label = Label.new()
+    race_result_label.text = "READY TO RIDE?"
+    race_result_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    race_result_label.add_theme_font_size_override("font_size", 29)
+    race_result_label.add_theme_color_override("font_color", Color(0.98, 0.98, 0.96))
+    content.add_child(race_result_label)
+    race_action_button = Button.new()
+    race_action_button.text = "START RACE"
+    race_action_button.custom_minimum_size = Vector2(260.0, 54.0)
+    race_action_button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+    race_action_button.focus_mode = Control.FOCUS_NONE
+    race_action_button.add_theme_font_size_override("font_size", 18)
+    var action_style := StyleBoxFlat.new()
+    action_style.bg_color = Color(0.12, 0.43, 0.24, 1.0)
+    action_style.corner_radius_top_left = 12
+    action_style.corner_radius_top_right = 12
+    action_style.corner_radius_bottom_left = 12
+    action_style.corner_radius_bottom_right = 12
+    race_action_button.add_theme_stylebox_override("normal", action_style)
+    race_action_button.add_theme_stylebox_override("hover", action_style)
+    race_action_button.add_theme_stylebox_override("pressed", action_style)
+    race_action_button.pressed.connect(_on_race_action_pressed)
+    content.add_child(race_action_button)
+    race_overlay.visible = true
+
+func _on_race_action_pressed() -> void:
+    if race_state == "READY" or race_state == "FINISHED":
+        _start_race()
+
+func _start_race() -> void:
+    race_state = "RUNNING"
+    race_elapsed = 0.0
+    _distance_travelled = 0.0
+    _reset_bike()
+    race_overlay.visible = false
+    if is_instance_valid(race_timer_label):
+        race_timer_label.text = "TIME  00:00.00"
+
+func _finish_race() -> void:
+    if race_state != "RUNNING":
+        return
+    race_state = "FINISHED"
+    if race_best_time <= 0.0 or race_elapsed < race_best_time:
+        race_best_time = race_elapsed
+        var config := ConfigFile.new()
+        config.set_value("records", "alpine_pass_best", race_best_time)
+        config.save("user://race_records.cfg")
+    race_status_label.text = "STAGE 01  /  FINISH"
+    race_result_label.text = "FINISH  " + _format_race_time(race_elapsed)
+    race_action_button.text = "RACE AGAIN"
+    race_overlay.visible = true
+
+func _load_race_record() -> void:
+    var config := ConfigFile.new()
+    if config.load("user://race_records.cfg") == OK:
+        race_best_time = float(config.get_value("records", "alpine_pass_best", 0.0))
+    if race_best_time > 0.0:
+        race_status_label.text = "PERSONAL BEST  " + _format_race_time(race_best_time)
+
+func _update_race_timer() -> void:
+    if is_instance_valid(race_timer_label):
+        race_timer_label.text = "TIME  " + _format_race_time(race_elapsed)
+
+func _format_race_time(seconds: float) -> String:
+    var minutes := int(floor(seconds / 60.0))
+    var whole_seconds := int(floor(fmod(seconds, 60.0)))
+    var centiseconds := int(floor(fmod(seconds, 1.0) * 100.0))
+    return "%02d:%02d.%02d" % [minutes, whole_seconds, centiseconds]
 
 func _build_touch_controls() -> void:
     var layer := CanvasLayer.new()
