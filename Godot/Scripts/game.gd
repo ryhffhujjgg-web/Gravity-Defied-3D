@@ -473,7 +473,7 @@ func _build_environment() -> void:
     sun.light_color = Color(1.0, 0.84, 0.66)
     sun.light_energy = 1.45
     sun.shadow_enabled = true
-    sun.directional_shadow_max_distance = 90.0
+    sun.directional_shadow_max_distance = 72.0
     sun.directional_shadow_fade_start = 0.82
     sun.shadow_bias = 0.035
     sun.shadow_normal_bias = 1.1
@@ -552,7 +552,9 @@ func _build_terrain() -> void:
     var terrain_visual := MeshInstance3D.new()
     terrain_visual.mesh = terrain_mesh
     terrain_visual.material_override = terrain_material
-    terrain_visual.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+    # The terrain is a single very large mesh; rendering it in the shadow pass
+    # is expensive on mobile GPUs and adds little visible value under the road.
+    terrain_visual.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
     terrain_body.add_child(terrain_visual)
     var terrain_collision := CollisionShape3D.new()
     terrain_collision.shape = terrain_mesh.create_trimesh_shape()
