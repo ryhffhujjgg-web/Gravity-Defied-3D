@@ -3,13 +3,19 @@ config_version=5
 [application]
 config/name="Gravity Defied 3D"
 run/main_scene="res://Scenes/Main.tscn"
-config/features=PackedStringArray("4.4", "GL Compatibility")
+config/features=PackedStringArray("4.4", "Mobile")
 
 [display]
-window/size/viewport_width=1280
-window/size/viewport_height=720
+window/size/viewport_width=1920
+window/size/viewport_height=1080
+window/size/mode=3
 window/handheld/orientation=0
 window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
+
+[display/window]
+energy_saving/keep_screen_on=true
+frame_pacing/android/enable_frame_pacing=true
 
 [input]
 throttle={
@@ -39,7 +45,7 @@ lean_forward={
 
 [rendering]
 textures/vram_compression/import_etc2_astc=true
-renderer/rendering_method="gl_compatibility"
-renderer/rendering_method.mobile="gl_compatibility"
+renderer/rendering_method="mobile"
+renderer/rendering_method.mobile="mobile"
 textures/default_filters/use_nearest_mipmap_filter=false
-environment/defaults/default_clear_color=Color(0.055, 0.075, 0.095, 1)
+environment/defaults/default_clear_color=Color(0.045, 0.065, 0.075, 1)

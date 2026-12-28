@@ -1,33 +1,54 @@
 extends Node3D
 
-@export var track_length: float = 220.0
-@export var max_speed: float = 34.0
-@export var engine_force: float = 1550.0
-@export var brake_force: float = 1900.0
-@export var suspension_strength: float = 32000.0
-@export var suspension_damping: float = 4200.0
+@export var track_length: float = 260.0
+@export var max_speed: float = 38.0
+@export var engine_force: float = 2450.0
+@export var brake_force: float = 3000.0
+@export var suspension_strength: float = 24500.0
+@export var suspension_damping: float = 3600.0
+
+const WHEEL_RADIUS: float = 0.37
+const WHEELBASE: float = 1.36
+const ROAD_WIDTH: float = 7.8
+const ROAD_SHOULDER: float = 2.1
+const TERRAIN_X_SEGMENTS: int = 92
+const TERRAIN_Z_SEGMENTS: int = 132
+const TRACK_SEGMENTS: int = 250
+const TRACK_ACROSS_SEGMENTS: int = 10
 
 var bike: RigidBody3D
 var camera: Camera3D
 var speed_label: Label
+var distance_label: Label
 var front_ray: RayCast3D
 var rear_ray: RayCast3D
-var front_wheel: MeshInstance3D
-var rear_wheel: MeshInstance3D
-var touch_buttons: Array[Button] = []
+var front_wheel: Node3D
+var rear_wheel: Node3D
 var held_actions: Dictionary = {}
-
-const WHEEL_RADIUS := 0.36
-const SUSPENSION_REST := 0.48
-const WHEELBASE := 1.28
+var touch_buttons: Array[Button] = []
+var road_material: ShaderMaterial
+var terrain_material: ShaderMaterial
+var rock_material: ShaderMaterial
+var _camera_velocity := Vector3.ZERO
+var _distance_travelled := 0.0
+var _last_bike_position := Vector3.ZERO
 
 func _ready() -> void:
+    Engine.max_fps = 60
     _build_environment()
+    _build_terrain()
     _build_track()
+    _build_scenery()
     _build_bike()
     _build_camera()
     _build_hud()
     _build_touch_controls()
+    DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
+
+func _exit_tree() -> void:
+    for action in held_actions.keys():
+        Input.action_release(str(action))
+    held_actions.clear()
 
 func _physics_process(delta: float) -> void:
     if not is_instance_valid(bike):
@@ -37,374 +58,740 @@ func _physics_process(delta: float) -> void:
     var brake := maxf(Input.get_action_strength("brake"), 1.0 if held_actions.get("brake", false) else 0.0)
     var steer := maxf(Input.get_action_strength("steer_right"), 1.0 if held_actions.get("steer_right", false) else 0.0) - maxf(Input.get_action_strength("steer_left"), 1.0 if held_actions.get("steer_left", false) else 0.0)
     var lean := maxf(Input.get_action_strength("lean_forward"), 1.0 if held_actions.get("lean_forward", false) else 0.0) - maxf(Input.get_action_strength("lean_back"), 1.0 if held_actions.get("lean_back", false) else 0.0)
-    var forward := -bike.global_transform.basis.z
-    var speed := bike.linear_velocity.length()
-    var forward_speed := bike.linear_velocity.dot(forward)
 
-    if throttle > 0.0 and absf(forward_speed) < max_speed:
+    var forward := -bike.global_transform.basis.z
+    var forward_speed := bike.linear_velocity.dot(forward)
+    var speed := bike.linear_velocity.length()
+
+    if throttle > 0.0 and forward_speed < max_speed:
         bike.apply_central_force(forward * throttle * engine_force)
-    if brake > 0.0 and absf(forward_speed) > 0.15:
+    if brake > 0.0 and absf(forward_speed) > 0.12:
         bike.apply_central_force(-forward * signf(forward_speed) * brake * brake_force)
-    bike.apply_central_force(-bike.linear_velocity * 24.0)
+    bike.apply_central_force(-bike.linear_velocity * 19.0)
 
     _apply_suspension(front_ray)
     _apply_suspension(rear_ray)
 
     var grounded := front_ray.is_colliding() or rear_ray.is_colliding()
-    var roll := bike.global_transform.basis.x.dot(Vector3.UP)
     if grounded:
-        var righting := -roll * 1150.0 - bike.angular_velocity.dot(forward) * 145.0
-        bike.apply_torque(forward * righting)
+        var body_right := bike.global_transform.basis.x
+        var roll_error := body_right.dot(Vector3.UP)
+        bike.apply_torque(forward * (-roll_error * 1650.0 - bike.angular_velocity.dot(forward) * 115.0))
+        bike.apply_torque(Vector3.UP * steer * clampf(absf(forward_speed) * 3.0, 0.0, 145.0))
     else:
-        bike.apply_torque(bike.global_transform.basis.x * (-lean * 190.0))
-        bike.apply_torque(forward * (-steer * 95.0))
+        bike.apply_torque(bike.global_transform.basis.x * (-lean * 260.0))
+        bike.apply_torque(forward * (-steer * 130.0))
 
-    var steer_torque := steer * clampf(absf(forward_speed) * 2.2, 0.0, 95.0)
-    bike.apply_torque(Vector3.UP * steer_torque)
+    if absf(lean) > 0.01:
+        bike.apply_torque(bike.global_transform.basis.x * lean * 115.0)
 
     _update_wheel(front_ray, front_wheel, delta)
     _update_wheel(rear_ray, rear_wheel, delta)
     _update_camera(delta)
 
+    _distance_travelled += bike.global_position.distance_to(_last_bike_position)
+    _last_bike_position = bike.global_position
     if is_instance_valid(speed_label):
-        speed_label.text = "SPEED   %03d km/h" % int(speed * 3.6)
+        speed_label.text = "%03d  KM/H" % int(speed * 3.6)
+    if is_instance_valid(distance_label):
+        distance_label.text = "%04d M" % int(_distance_travelled)
 
 func _apply_suspension(ray: RayCast3D) -> void:
+    if not is_instance_valid(ray):
+        return
+    ray.force_raycast_update()
     if not ray.is_colliding():
         return
     var hit_point := ray.get_collision_point()
+    var hit_normal := ray.get_collision_normal().normalized()
     var distance := ray.global_position.distance_to(hit_point)
-    var compression := clampf(SUSPENSION_REST - (distance - WHEEL_RADIUS), 0.0, SUSPENSION_REST)
+    var compression := clampf(0.48 + WHEEL_RADIUS - distance, 0.0, 0.48)
+    if compression <= 0.0:
+        return
     var local_point := bike.to_local(hit_point)
     var point_velocity: Vector3 = bike.get_velocity_at_local_position(local_point)
-    var spring_force := compression * suspension_strength
-    var damping_force: float = point_velocity.dot(Vector3.UP) * suspension_damping
-    bike.apply_force(Vector3.UP * maxf(0.0, spring_force - damping_force), hit_point - bike.global_position)
+    var damping := point_velocity.dot(hit_normal) * suspension_damping
+    var spring_force := maxf(0.0, compression * suspension_strength - damping)
+    bike.apply_force(hit_normal * spring_force, hit_point - bike.global_position)
+
+func _path_point(t: float) -> Vector3:
+    var x := sin(t * PI * 2.15) * 5.8 + sin(t * PI * 6.4) * 1.35 + sin(t * PI * 11.0) * 0.45
+    var y := 0.92 + sin(t * PI * 3.1) * 1.1 + sin(t * PI * 8.6) * 0.34 + t * 0.55
+    return Vector3(x, y, -t * track_length)
+
+func _path_tangent(t: float) -> Vector3:
+    return (_path_point(t + 0.001) - _path_point(t - 0.001)).normalized()
+
+func _path_x_at_z(z: float) -> float:
+    return _path_point(-z / track_length).x
+
+func _terrain_height(x: float, z: float) -> float:
+    var t := -z / track_length
+    var path := _path_point(t)
+    var distance_from_road := absf(x - path.x)
+    var broad := sin(x * 0.027 + z * 0.019) * 2.8
+    broad += cos(x * 0.044 - z * 0.031) * 2.1
+    broad += sin((x + z) * 0.105) * 0.42
+    var ridge := pow(absf(sin(x * 0.037 + z * 0.013)), 1.65) * 7.2
+    var mountain_height := -1.6 + broad + ridge
+    var road_clearance := path.y - 3.7
+    var blend := smoothstep(7.5, 37.0, distance_from_road)
+    return lerpf(road_clearance, mountain_height, blend)
 
 func _build_environment() -> void:
     var world := WorldEnvironment.new()
+    world.name = "AlpineAtmosphere"
     var environment := Environment.new()
     environment.background_mode = Environment.BG_SKY
+
     var sky := Sky.new()
     var sky_material := ProceduralSkyMaterial.new()
-    sky_material.sky_top_color = Color(0.10, 0.19, 0.31)
-    sky_material.sky_horizon_color = Color(0.65, 0.72, 0.78)
-    sky_material.ground_bottom_color = Color(0.12, 0.14, 0.13)
-    sky_material.ground_horizon_color = Color(0.55, 0.57, 0.52)
+    sky_material.sky_top_color = Color(0.075, 0.15, 0.24)
+    sky_material.sky_horizon_color = Color(0.72, 0.79, 0.82)
+    sky_material.ground_bottom_color = Color(0.17, 0.20, 0.19)
+    sky_material.ground_horizon_color = Color(0.56, 0.59, 0.55)
+    sky_material.sun_angle_max = 18.0
     sky.sky_material = sky_material
     environment.sky = sky
     environment.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+    environment.ambient_light_energy = 0.82
     environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+    environment.tonemap_exposure = 1.08
+    environment.tonemap_white = 1.15
+    environment.fog_enabled = true
+    environment.fog_light_color = Color(0.66, 0.74, 0.78)
+    environment.fog_light_energy = 0.9
+    environment.fog_density = 0.0065
+    environment.fog_sun_scatter = 0.28
+    environment.fog_aerial_perspective = 0.34
+    environment.adjustment_enabled = true
+    environment.adjustment_contrast = 1.08
+    environment.adjustment_saturation = 1.12
+    environment.glow_enabled = true
+    environment.glow_intensity = 0.34
+    environment.glow_strength = 0.72
+    environment.glow_bloom = 0.08
     world.environment = environment
     add_child(world)
 
     var sun := DirectionalLight3D.new()
-    sun.rotation_degrees = Vector3(-48.0, -32.0, 0.0)
-    sun.light_energy = 1.35
+    sun.name = "LateAfternoonSun"
+    sun.rotation_degrees = Vector3(-43.0, -31.0, 0.0)
+    sun.light_color = Color(1.0, 0.84, 0.66)
+    sun.light_energy = 1.45
     sun.shadow_enabled = true
-    sun.directional_shadow_max_distance = 90.0
+    sun.directional_shadow_max_distance = 145.0
+    sun.directional_shadow_fade_start = 0.82
+    sun.shadow_bias = 0.035
+    sun.shadow_normal_bias = 1.1
     add_child(sun)
 
-func _build_track() -> void:
-    # A continuous raised dirt trail instead of the original empty test plane.
+func _make_shader_material(shader_path: String, base_color: Color) -> ShaderMaterial:
+    var material := ShaderMaterial.new()
+    material.shader = load(shader_path) as Shader
+    material.set_shader_parameter("base_color", Vector3(base_color.r, base_color.g, base_color.b))
+    return material
+
+func _build_terrain() -> void:
+    terrain_material = _make_shader_material("res://Shaders/rock_surface.gdshader", Color(0.28, 0.34, 0.32))
     var st := SurfaceTool.new()
     st.begin(Mesh.PRIMITIVE_TRIANGLES)
-    var segments := 110
-    var step := track_length / float(segments)
-    for i in range(segments):
-        var z0 := -float(i) * step
-        var z1 := -float(i + 1) * step
-        var x0 := sin(float(i) * 0.105) * 5.0
-        var x1 := sin(float(i + 1) * 0.105) * 5.0
-        var y0 := 0.12 + sin(float(i) * 0.075) * 0.8 + float(i) * 0.006
-        var y1 := 0.12 + sin(float(i + 1) * 0.075) * 0.8 + float(i + 1) * 0.006
-        var l0 := Vector3(x0 - 6.5, y0, z0)
-        var r0 := Vector3(x0 + 6.5, y0, z0)
-        var l1 := Vector3(x1 - 6.5, y1, z1)
-        var r1 := Vector3(x1 + 6.5, y1, z1)
-        var shade := 0.92 + float(i % 5) * 0.025
-        var dirt := Color(0.49 * shade, 0.33 * shade, 0.18 * shade)
-        st.set_color(dirt); st.set_normal(Vector3.UP); st.add_vertex(l0)
-        st.set_color(dirt); st.set_normal(Vector3.UP); st.add_vertex(r0)
-        st.set_color(dirt); st.set_normal(Vector3.UP); st.add_vertex(l1)
-        st.set_color(dirt); st.set_normal(Vector3.UP); st.add_vertex(r0)
-        st.set_color(dirt); st.set_normal(Vector3.UP); st.add_vertex(r1)
-        st.set_color(dirt); st.set_normal(Vector3.UP); st.add_vertex(l1)
+    var x_min := -92.0
+    var x_max := 92.0
+    var z_min := -track_length * 1.12
+    var z_max := 22.0
+    for iz in range(TERRAIN_Z_SEGMENTS):
+        var fz0 := float(iz) / float(TERRAIN_Z_SEGMENTS)
+        var fz1 := float(iz + 1) / float(TERRAIN_Z_SEGMENTS)
+        var z0 := lerpf(z_max, z_min, fz0)
+        var z1 := lerpf(z_max, z_min, fz1)
+        for ix in range(TERRAIN_X_SEGMENTS):
+            var fx0 := float(ix) / float(TERRAIN_X_SEGMENTS)
+            var fx1 := float(ix + 1) / float(TERRAIN_X_SEGMENTS)
+            var x0 := lerpf(x_min, x_max, fx0)
+            var x1 := lerpf(x_min, x_max, fx1)
+            var a := Vector3(x0, _terrain_height(x0, z0), z0)
+            var b := Vector3(x1, _terrain_height(x1, z0), z0)
+            var c := Vector3(x0, _terrain_height(x0, z1), z1)
+            var d := Vector3(x1, _terrain_height(x1, z1), z1)
+            st.set_uv(Vector2(fx0 * 8.0, fz0 * 12.0)); st.add_vertex(a)
+            st.set_uv(Vector2(fx1 * 8.0, fz0 * 12.0)); st.add_vertex(b)
+            st.set_uv(Vector2(fx0 * 8.0, fz1 * 12.0)); st.add_vertex(c)
+            st.set_uv(Vector2(fx1 * 8.0, fz0 * 12.0)); st.add_vertex(b)
+            st.set_uv(Vector2(fx1 * 8.0, fz1 * 12.0)); st.add_vertex(d)
+            st.set_uv(Vector2(fx0 * 8.0, fz1 * 12.0)); st.add_vertex(c)
+    st.generate_normals()
+    var terrain_mesh := st.commit()
+    var terrain_body := StaticBody3D.new()
+    terrain_body.name = "SculptedAlpineTerrain"
+    add_child(terrain_body)
+    var terrain_visual := MeshInstance3D.new()
+    terrain_visual.mesh = terrain_mesh
+    terrain_visual.material_override = terrain_material
+    terrain_visual.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+    terrain_body.add_child(terrain_visual)
+    var terrain_collision := CollisionShape3D.new()
+    terrain_collision.shape = terrain_mesh.create_trimesh_shape()
+    terrain_body.add_child(terrain_collision)
+
+func _build_track() -> void:
+    road_material = ShaderMaterial.new()
+    road_material.shader = load("res://Shaders/dirt_surface.gdshader") as Shader
+    var st := SurfaceTool.new()
+    st.begin(Mesh.PRIMITIVE_TRIANGLES)
+    var t_start := -0.035
+    var t_end := 1.06
+    var total_width := ROAD_WIDTH + ROAD_SHOULDER * 2.0
+
+    for i in range(TRACK_SEGMENTS):
+        var ta := lerpf(t_start, t_end, float(i) / float(TRACK_SEGMENTS))
+        var tb := lerpf(t_start, t_end, float(i + 1) / float(TRACK_SEGMENTS))
+        var ca := _path_point(ta)
+        var cb := _path_point(tb)
+        var tangent_a := _path_tangent(ta)
+        var tangent_b := _path_tangent(tb)
+        var side_a := tangent_a.cross(Vector3.UP).normalized()
+        var side_b := tangent_b.cross(Vector3.UP).normalized()
+        for j in range(TRACK_ACROSS_SEGMENTS):
+            var u0 := float(j) / float(TRACK_ACROSS_SEGMENTS)
+            var u1 := float(j + 1) / float(TRACK_ACROSS_SEGMENTS)
+            var lateral0 := (u0 - 0.5) * total_width
+            var lateral1 := (u1 - 0.5) * total_width
+            var shoulder_drop0 := maxf(0.0, absf(lateral0) - ROAD_WIDTH * 0.5) * 0.035
+            var shoulder_drop1 := maxf(0.0, absf(lateral1) - ROAD_WIDTH * 0.5) * 0.035
+            var a := ca + side_a * lateral0 + Vector3.UP * ((lateral0 / total_width) * 0.10 - shoulder_drop0)
+            var b := ca + side_a * lateral1 + Vector3.UP * ((lateral1 / total_width) * 0.10 - shoulder_drop1)
+            var c := cb + side_b * lateral0 + Vector3.UP * ((lateral0 / total_width) * 0.10 - shoulder_drop0)
+            var d := cb + side_b * lateral1 + Vector3.UP * ((lateral1 / total_width) * 0.10 - shoulder_drop1)
+            st.set_uv(Vector2(u0, ta * track_length / 5.0)); st.add_vertex(a)
+            st.set_uv(Vector2(u1, ta * track_length / 5.0)); st.add_vertex(b)
+            st.set_uv(Vector2(u0, tb * track_length / 5.0)); st.add_vertex(c)
+            st.set_uv(Vector2(u1, ta * track_length / 5.0)); st.add_vertex(b)
+            st.set_uv(Vector2(u1, tb * track_length / 5.0)); st.add_vertex(d)
+            st.set_uv(Vector2(u0, tb * track_length / 5.0)); st.add_vertex(c)
+
+    st.generate_normals()
     var road_mesh := st.commit()
     var road_body := StaticBody3D.new()
-    road_body.name = "MountainTrail"
+    road_body.name = "MountainPassRoad"
     add_child(road_body)
     var road_visual := MeshInstance3D.new()
     road_visual.mesh = road_mesh
-    var road_material := _material(Color.WHITE, 1.0, 0.0)
-    road_material.vertex_color_use_as_albedo = true
     road_visual.material_override = road_material
+    road_visual.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
     road_body.add_child(road_visual)
     var road_collision := CollisionShape3D.new()
     road_collision.shape = road_mesh.create_trimesh_shape()
     road_body.add_child(road_collision)
 
-    # Lower valley floor and distant alpine silhouettes.
-    var valley := StaticBody3D.new()
-    valley.position.y = -3.3
-    add_child(valley)
-    var valley_mesh := MeshInstance3D.new()
-    var valley_plane := PlaneMesh.new()
-    valley_plane.size = Vector2(190.0, track_length + 30.0)
-    valley_mesh.mesh = valley_plane
-    valley_mesh.material_override = _material(Color(0.29, 0.36, 0.32), 1.0, 0.0)
-    valley.add_child(valley_mesh)
-    var valley_collision := CollisionShape3D.new()
-    var valley_shape := BoxShape3D.new()
-    valley_shape.size = Vector3(190.0, 1.0, track_length + 30.0)
-    valley_collision.shape = valley_shape
-    valley.add_child(valley_collision)
-    _build_mountain_scenery()
+    _add_road_edge_markers()
 
-func _build_mountain_scenery() -> void:
+func _add_road_edge_markers() -> void:
+    var marker_material := _material(Color(0.66, 0.60, 0.46), 0.94, 0.0)
     var rng := RandomNumberGenerator.new()
-    rng.seed = 73421
-    var rock_colors: Array[Color] = [Color(0.20, 0.23, 0.22), Color(0.31, 0.31, 0.28), Color(0.39, 0.36, 0.29)]
-    for i in range(82):
-        var z := -rng.randf_range(7.0, track_length - 4.0)
+    rng.seed = 38041
+    for i in range(110):
+        var t := rng.randf_range(0.015, 1.04)
+        var center := _path_point(t)
+        var side := -1.0 if rng.randf() < 0.5 else 1.0
+        var lateral := side * rng.randf_range(4.5, 7.6)
+        var tangent := _path_tangent(t)
+        var right := tangent.cross(Vector3.UP).normalized()
+        var stone := MeshInstance3D.new()
+        var mesh := SphereMesh.new()
+        mesh.radius = rng.randf_range(0.045, 0.12)
+        mesh.height = mesh.radius * 1.1
+        mesh.radial_segments = 7
+        mesh.rings = 4
+        stone.mesh = mesh
+        stone.position = center + right * lateral + Vector3.UP * 0.02
+        stone.scale = Vector3(rng.randf_range(1.0, 2.2), rng.randf_range(0.45, 0.85), rng.randf_range(1.0, 1.8))
+        stone.material_override = marker_material
+        add_child(stone)
+
+func _build_scenery() -> void:
+    var rng := RandomNumberGenerator.new()
+    rng.seed = 782301
+
+    var trunk_mesh := CylinderMesh.new()
+    trunk_mesh.top_radius = 0.12
+    trunk_mesh.bottom_radius = 0.24
+    trunk_mesh.height = 3.1
+    trunk_mesh.radial_segments = 8
+    var canopy_mesh := CylinderMesh.new()
+    canopy_mesh.top_radius = 0.0
+    canopy_mesh.bottom_radius = 1.9
+    canopy_mesh.height = 4.7
+    canopy_mesh.radial_segments = 8
+
+    var trunk_transforms: Array[Transform3D] = []
+    var canopy_transforms: Array[Transform3D] = []
+    for i in range(74):
+        var t := rng.randf_range(-0.01, 1.08)
+        var center := _path_point(t)
         var side := -1.0 if i % 2 == 0 else 1.0
-        var x := side * rng.randf_range(8.5, 25.0)
-        var y := 0.1 + sin(absf(z) * 0.075) * 0.8 + absf(z) * 0.006
-        if i % 3 == 0:
-            var trunk := MeshInstance3D.new()
-            var trunk_mesh := CylinderMesh.new()
-            trunk_mesh.top_radius = 0.13
-            trunk_mesh.bottom_radius = 0.21
-            trunk_mesh.height = rng.randf_range(2.0, 3.3)
-            trunk.mesh = trunk_mesh
-            trunk.position = Vector3(x, y + trunk_mesh.height * 0.5, z)
-            trunk.material_override = _material(Color(0.24, 0.17, 0.12), 1.0, 0.0)
-            add_child(trunk)
-            var crown := MeshInstance3D.new()
-            var crown_mesh := PrismMesh.new()
-            crown_mesh.size = Vector3(rng.randf_range(2.0, 3.2), rng.randf_range(3.0, 4.8), rng.randf_range(2.0, 3.2))
-            crown.mesh = crown_mesh
-            crown.position = Vector3(x, y + trunk_mesh.height + 1.0, z)
-            crown.material_override = _material(Color(0.12, 0.22, 0.19), 1.0, 0.0)
-            add_child(crown)
-        else:
-            var rock := MeshInstance3D.new()
-            var rock_mesh := SphereMesh.new()
-            rock_mesh.radius = rng.randf_range(0.6, 1.6)
-            rock_mesh.height = rock_mesh.radius * 1.35
-            rock.mesh = rock_mesh
-            rock.position = Vector3(x, y + rock_mesh.radius * 0.35, z)
-            rock.scale = Vector3(rng.randf_range(1.0, 1.8), rng.randf_range(0.65, 1.1), rng.randf_range(0.9, 1.6))
-            rock.material_override = _material(rock_colors[rng.randi_range(0, rock_colors.size() - 1)], 1.0, 0.0)
-            add_child(rock)
-    for i in range(14):
+        var x := center.x + side * rng.randf_range(14.0, 43.0)
+        var z := center.z + rng.randf_range(-4.0, 4.0)
+        var y := _terrain_height(x, z)
+        var scale := rng.randf_range(0.72, 1.38)
+        var yaw := rng.randf_range(-PI, PI)
+        var basis := Basis.from_euler(Vector3(0.0, yaw, 0.0)).scaled(Vector3.ONE * scale)
+        trunk_transforms.append(Transform3D(basis, Vector3(x, y + 1.48 * scale, z)))
+        canopy_transforms.append(Transform3D(basis, Vector3(x, y + 4.05 * scale, z)))
+
+    _add_multimesh(trunk_mesh, trunk_transforms, _material(Color(0.18, 0.12, 0.085), 0.96, 0.0), "PineTrunks")
+    _add_multimesh(canopy_mesh, canopy_transforms, _material(Color(0.075, 0.17, 0.125), 0.93, 0.0), "PineCanopies")
+
+    var rock_mesh := SphereMesh.new()
+    rock_mesh.radius = 1.0
+    rock_mesh.height = 2.0
+    rock_mesh.radial_segments = 9
+    rock_mesh.rings = 5
+    var rock_transforms: Array[Transform3D] = []
+    for i in range(210):
+        var t := rng.randf_range(-0.01, 1.08)
+        var center := _path_point(t)
+        var side := -1.0 if rng.randf() < 0.5 else 1.0
+        var lateral := rng.randf_range(8.0, 31.0)
+        if i < 38:
+            lateral = rng.randf_range(5.2, 8.5)
+        var x := center.x + side * lateral
+        var z := center.z + rng.randf_range(-2.8, 2.8)
+        var y := _terrain_height(x, z)
+        var scale := rng.randf_range(0.28, 1.9)
+        var rot := Vector3(rng.randf_range(-0.4, 0.4), rng.randf_range(-PI, PI), rng.randf_range(-0.3, 0.3))
+        var basis := Basis.from_euler(rot).scaled(Vector3(scale * rng.randf_range(0.85, 1.45), scale * rng.randf_range(0.55, 1.05), scale * rng.randf_range(0.8, 1.35)))
+        rock_transforms.append(Transform3D(basis, Vector3(x, y + scale * 0.34, z)))
+    rock_material = _make_shader_material("res://Shaders/rock_surface.gdshader", Color(0.32, 0.34, 0.33))
+    _add_multimesh(rock_mesh, rock_transforms, rock_material, "WeatheredBoulders")
+
+    for i in range(12):
         var mountain := MeshInstance3D.new()
-        var mountain_mesh := PrismMesh.new()
-        mountain_mesh.size = Vector3(rng.randf_range(18.0, 34.0), rng.randf_range(22.0, 48.0), rng.randf_range(14.0, 25.0))
-        mountain.mesh = mountain_mesh
-        mountain.position = Vector3(rng.randf_range(-72.0, 72.0), 8.0, -rng.randf_range(50.0, 240.0))
-        mountain.material_override = _material(Color(0.16 + rng.randf() * 0.08, 0.22 + rng.randf() * 0.08, 0.22 + rng.randf() * 0.07), 1.0, 0.0)
+        var peak := CylinderMesh.new()
+        peak.top_radius = 0.0
+        peak.bottom_radius = rng.randf_range(13.0, 22.0)
+        peak.height = rng.randf_range(34.0, 58.0)
+        peak.radial_segments = 7
+        mountain.mesh = peak
+        var x := rng.randf_range(-100.0, 100.0)
+        var z := -rng.randf_range(78.0, 340.0)
+        mountain.position = Vector3(x, -1.0 + peak.height * 0.5, z)
+        mountain.rotation.y = rng.randf_range(-PI, PI)
+        mountain.material_override = _material(Color(0.19, 0.25, 0.25), 0.98, 0.0)
+        mountain.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
         add_child(mountain)
 
-func _add_track_box(node_name: String, position: Vector3, size: Vector3, rotation: Vector3, color: Color) -> void:
-    var body := StaticBody3D.new()
-    body.name = node_name
-    body.position = position
-    body.rotation_degrees = rotation
-    add_child(body)
+        if i % 2 == 0:
+            var snow := MeshInstance3D.new()
+            var snow_peak := CylinderMesh.new()
+            snow_peak.top_radius = 0.0
+            snow_peak.bottom_radius = peak.bottom_radius * 0.28
+            snow_peak.height = peak.height * 0.23
+            snow_peak.radial_segments = 7
+            snow.mesh = snow_peak
+            snow.position = mountain.position + Vector3(0.0, peak.height * 0.31, 0.0)
+            snow.rotation = mountain.rotation
+            snow.material_override = _material(Color(0.71, 0.77, 0.77), 0.82, 0.0)
+            add_child(snow)
 
-    var mesh_instance := MeshInstance3D.new()
-    var box_mesh := BoxMesh.new()
-    box_mesh.size = size
-    mesh_instance.mesh = box_mesh
-    var material := StandardMaterial3D.new()
-    material.albedo_color = color
-    material.roughness = 0.88
-    mesh_instance.material_override = material
-    body.add_child(mesh_instance)
-
-    var collision := CollisionShape3D.new()
-    var shape := BoxShape3D.new()
-    shape.size = size
-    collision.shape = shape
-    body.add_child(collision)
+func _add_multimesh(mesh: Mesh, transforms: Array[Transform3D], material: Material, node_name: String) -> void:
+    var multi := MultiMesh.new()
+    multi.transform_format = MultiMesh.TRANSFORM_3D
+    multi.mesh = mesh
+    multi.instance_count = transforms.size()
+    for i in range(transforms.size()):
+        multi.set_instance_transform(i, transforms[i])
+    var instance := MultiMeshInstance3D.new()
+    instance.name = node_name
+    instance.multimesh = multi
+    instance.material_override = material
+    instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+    add_child(instance)
 
 func _build_bike() -> void:
     bike = RigidBody3D.new()
-    bike.name = "Motorcycle"
-    bike.mass = 185.0
-    bike.position = Vector3(0, 1.65, -3)
-    bike.linear_damp = 0.08
-    bike.angular_damp = 1.25
+    bike.name = "EnduroMotorcycle"
+    bike.mass = 168.0
+    var start_t := -0.018
+    var start := _path_point(start_t)
+    bike.position = start + Vector3(0.0, 0.88, 0.0)
+    bike.linear_damp = 0.045
+    bike.angular_damp = 1.35
     bike.continuous_cd = true
     bike.can_sleep = false
     add_child(bike)
+    var tangent := _path_tangent(start_t)
+    bike.look_at(bike.global_position + tangent, Vector3.UP)
 
-    var chassis := MeshInstance3D.new()
-    var chassis_mesh := BoxMesh.new()
-    chassis_mesh.size = Vector3(0.42, 0.34, 1.25)
-    chassis.mesh = chassis_mesh
-    chassis.position.y = 0.12
-    chassis.material_override = _material(Color(0.72, 0.055, 0.035), 0.32, 0.28)
-    bike.add_child(chassis)
+    var frame_mat := _material(Color(0.075, 0.085, 0.09), 0.38, 0.68)
+    var metal_mat := _material(Color(0.48, 0.53, 0.55), 0.24, 0.82)
+    var dark_metal := _material(Color(0.10, 0.115, 0.12), 0.46, 0.58)
+    var red_mat := _material(Color(0.72, 0.035, 0.022), 0.27, 0.24)
+    var black_mat := _material(Color(0.025, 0.03, 0.035), 0.72, 0.0)
+    var rubber_mat := _material(Color(0.018, 0.022, 0.024), 0.92, 0.0)
+    var rider_mat := _material(Color(0.07, 0.095, 0.12), 0.72, 0.0)
+    var accent_mat := _material(Color(0.86, 0.27, 0.035), 0.32, 0.12)
 
-    var collider := CollisionShape3D.new()
-    var collider_shape := BoxShape3D.new()
-    collider_shape.size = Vector3(0.46, 0.38, 1.34)
-    collider.position.y = 0.12
-    collider.shape = collider_shape
-    bike.add_child(collider)
+    var chassis_shape := CollisionShape3D.new()
+    var chassis_box := BoxShape3D.new()
+    chassis_box.size = Vector3(0.47, 0.38, 1.28)
+    chassis_shape.shape = chassis_box
+    chassis_shape.position = Vector3(0.0, 0.10, 0.02)
+    bike.add_child(chassis_shape)
 
-    _add_colored_box("FuelTank", Vector3(0, 0.35, -0.16), Vector3(0.48, 0.32, 0.55), Color(0.88, 0.09, 0.045))
-    _add_colored_box("Seat", Vector3(0, 0.37, 0.34), Vector3(0.42, 0.13, 0.52), Color(0.035, 0.04, 0.045))
-    _add_colored_box("Engine", Vector3(0, -0.10, 0.02), Vector3(0.38, 0.48, 0.48), Color(0.18, 0.20, 0.22))
-    _add_colored_box("FrontForkLeft", Vector3(-0.15, -0.04, -0.54), Vector3(0.075, 0.82, 0.075), Color(0.58, 0.62, 0.66))
-    _add_colored_box("FrontForkRight", Vector3(0.15, -0.04, -0.54), Vector3(0.075, 0.82, 0.075), Color(0.58, 0.62, 0.66))
-    _add_colored_box("RearSwingarmLeft", Vector3(-0.17, -0.25, 0.42), Vector3(0.07, 0.13, 0.70), Color(0.28, 0.31, 0.34))
-    _add_colored_box("RearSwingarmRight", Vector3(0.17, -0.25, 0.42), Vector3(0.07, 0.13, 0.70), Color(0.28, 0.31, 0.34))
-    _add_colored_box("RiderBody", Vector3(0, 0.72, 0.12), Vector3(0.32, 0.58, 0.30), Color(0.09, 0.16, 0.24))
-    _add_colored_box("RiderArmLeft", Vector3(-0.25, 0.63, -0.28), Vector3(0.10, 0.12, 0.58), Color(0.10, 0.17, 0.25))
-    _add_colored_box("RiderArmRight", Vector3(0.25, 0.63, -0.28), Vector3(0.10, 0.12, 0.58), Color(0.10, 0.17, 0.25))
-    _add_colored_sphere("Helmet", Vector3(0, 1.12, -0.06), 0.22, Color(0.92, 0.35, 0.045))
+    _add_box(bike, "EngineCore", Vector3(0.0, -0.13, 0.02), Vector3(0.42, 0.48, 0.48), dark_metal)
+    for i in range(7):
+        _add_box(bike, "CoolingFin%d" % i, Vector3(0.0, -0.04 + float(i) * 0.055, -0.20), Vector3(0.49, 0.025, 0.31), metal_mat)
+    _add_box(bike, "FuelTank", Vector3(0.0, 0.31, -0.20), Vector3(0.49, 0.32, 0.58), red_mat)
+    _add_box(bike, "Seat", Vector3(0.0, 0.30, 0.34), Vector3(0.42, 0.14, 0.57), black_mat)
+    _add_box(bike, "RearFender", Vector3(0.0, 0.15, 0.76), Vector3(0.32, 0.09, 0.47), red_mat)
+    _add_box(bike, "FrontNumberPlate", Vector3(0.0, 0.33, -0.72), Vector3(0.43, 0.38, 0.09), red_mat)
+    _add_box(bike, "Headlight", Vector3(0.0, 0.35, -0.79), Vector3(0.25, 0.17, 0.045), _emissive_material(Color(0.93, 0.82, 0.58), 1.5))
+    _add_box(bike, "LeftSidePanel", Vector3(-0.245, 0.18, 0.36), Vector3(0.07, 0.24, 0.43), red_mat)
+    _add_box(bike, "RightSidePanel", Vector3(0.245, 0.18, 0.36), Vector3(0.07, 0.24, 0.43), red_mat)
 
-    front_wheel = _make_wheel(Vector3(0, -0.38, -WHEELBASE * 0.5))
-    rear_wheel = _make_wheel(Vector3(0, -0.38, WHEELBASE * 0.5))
-    front_ray = _make_suspension_ray("FrontSuspension", Vector3(0, -0.30, -WHEELBASE * 0.5))
-    rear_ray = _make_suspension_ray("RearSuspension", Vector3(0, -0.30, WHEELBASE * 0.5))
+    _add_tube(bike, Vector3(0.0, -0.31, 0.66), Vector3(0.0, 0.13, 0.28), 0.052, frame_mat)
+    _add_tube(bike, Vector3(0.0, 0.13, 0.28), Vector3(0.0, 0.28, -0.30), 0.052, frame_mat)
+    _add_tube(bike, Vector3(0.0, -0.31, 0.66), Vector3(0.0, -0.12, -0.04), 0.048, frame_mat)
+    _add_tube(bike, Vector3(0.0, -0.12, -0.04), Vector3(0.0, 0.28, -0.30), 0.048, frame_mat)
+    for side in [-1.0, 1.0]:
+        _add_tube(bike, Vector3(side * 0.15, 0.25, -0.51), Vector3(side * 0.15, -0.34, -0.72), 0.045, metal_mat)
+        _add_tube(bike, Vector3(side * 0.16, -0.27, 0.53), Vector3(side * 0.16, -0.37, 0.67), 0.035, dark_metal)
+        _add_tube(bike, Vector3(side * 0.16, 0.47, -0.57), Vector3(side * 0.16, 0.48, -0.88), 0.023, metal_mat)
+
+    _add_tube(bike, Vector3(0.0, 0.23, -0.58), Vector3(0.0, 0.23, -0.94), 0.035, metal_mat)
+    _add_tube(bike, Vector3(-0.42, 0.23, -0.94), Vector3(0.42, 0.23, -0.94), 0.033, dark_metal)
+    _add_tube(bike, Vector3(0.0, -0.22, 0.30), Vector3(0.0, -0.40, 0.68), 0.075, metal_mat)
+    _add_tube(bike, Vector3(0.0, -0.40, 0.68), Vector3(0.0, -0.35, -0.72), 0.034, frame_mat)
+
+    _add_box(bike, "ExhaustCan", Vector3(0.25, 0.02, 0.48), Vector3(0.15, 0.17, 0.63), metal_mat)
+    _add_tube(bike, Vector3(0.18, -0.12, -0.02), Vector3(0.24, 0.0, 0.42), 0.052, metal_mat)
+    _add_sphere(bike, "FrontHub", Vector3(0.0, -0.40, -0.68), Vector3(0.14, 0.14, 0.14), metal_mat)
+    _add_sphere(bike, "RearHub", Vector3(0.0, -0.40, 0.68), Vector3(0.14, 0.14, 0.14), metal_mat)
+
+    front_wheel = _make_wheel(Vector3(0.0, -0.40, -WHEELBASE * 0.5), rubber_mat, metal_mat, dark_metal)
+    rear_wheel = _make_wheel(Vector3(0.0, -0.40, WHEELBASE * 0.5), rubber_mat, metal_mat, dark_metal)
+    front_ray = _make_suspension_ray("FrontSuspension", Vector3(0.0, -0.16, -WHEELBASE * 0.5))
+    rear_ray = _make_suspension_ray("RearSuspension", Vector3(0.0, -0.16, WHEELBASE * 0.5))
+
+    # Rider silhouette: articulated helmet, torso, arms, legs, gloves and boots.
+    var torso := CapsuleMesh.new()
+    torso.radius = 0.22
+    torso.height = 0.72
+    torso.radial_segments = 12
+    torso.rings = 6
+    var torso_instance := MeshInstance3D.new()
+    torso_instance.name = "RiderJacket"
+    torso_instance.mesh = torso
+    torso_instance.position = Vector3(0.0, 0.72, 0.06)
+    torso_instance.rotation.x = -0.28
+    torso_instance.scale = Vector3(1.0, 1.0, 0.88)
+    torso_instance.material_override = rider_mat
+    bike.add_child(torso_instance)
+
+    var helmet := SphereMesh.new()
+    helmet.radius = 0.235
+    helmet.height = 0.46
+    helmet.radial_segments = 18
+    helmet.rings = 10
+    var helmet_instance := MeshInstance3D.new()
+    helmet_instance.name = "RiderHelmet"
+    helmet_instance.mesh = helmet
+    helmet_instance.position = Vector3(0.0, 1.18, -0.18)
+    helmet_instance.scale = Vector3(1.02, 1.0, 1.12)
+    helmet_instance.material_override = accent_mat
+    bike.add_child(helmet_instance)
+    _add_box(bike, "HelmetVisor", Vector3(0.0, 1.17, -0.385), Vector3(0.31, 0.13, 0.055), black_mat)
+    _add_box(bike, "RiderBackProtector", Vector3(0.0, 0.73, 0.26), Vector3(0.29, 0.42, 0.12), dark_metal)
+
+    _add_tube(bike, Vector3(-0.17, 0.88, -0.02), Vector3(-0.29, 0.55, -0.62), 0.085, rider_mat)
+    _add_tube(bike, Vector3(0.17, 0.88, -0.02), Vector3(0.29, 0.55, -0.62), 0.085, rider_mat)
+    _add_sphere(bike, "LeftGlove", Vector3(-0.29, 0.54, -0.66), Vector3(0.11, 0.09, 0.13), black_mat)
+    _add_sphere(bike, "RightGlove", Vector3(0.29, 0.54, -0.66), Vector3(0.11, 0.09, 0.13), black_mat)
+    _add_tube(bike, Vector3(-0.14, 0.48, 0.22), Vector3(-0.19, -0.16, 0.43), 0.12, rider_mat)
+    _add_tube(bike, Vector3(0.14, 0.48, 0.22), Vector3(0.19, -0.16, 0.43), 0.12, rider_mat)
+    _add_box(bike, "LeftBoot", Vector3(-0.19, -0.22, 0.31), Vector3(0.17, 0.19, 0.31), black_mat)
+    _add_box(bike, "RightBoot", Vector3(0.19, -0.22, 0.31), Vector3(0.17, 0.19, 0.31), black_mat)
+
+    var headlight := OmniLight3D.new()
+    headlight.name = "HeadlightGlow"
+    headlight.position = Vector3(0.0, 0.36, -0.95)
+    headlight.light_color = Color(1.0, 0.82, 0.56)
+    headlight.light_energy = 0.65
+    headlight.omni_range = 10.0
+    bike.add_child(headlight)
+
+    _last_bike_position = bike.global_position
 
 func _make_suspension_ray(node_name: String, offset: Vector3) -> RayCast3D:
     var ray := RayCast3D.new()
     ray.name = node_name
     ray.position = offset
-    ray.target_position = Vector3(0, -1.65, 0)
+    ray.target_position = Vector3(0.0, -1.15, 0.0)
     ray.exclude_parent = true
     ray.add_exception(bike)
-    bike.add_child(ray)
     ray.enabled = true
+    bike.add_child(ray)
     return ray
 
-func _make_wheel(offset: Vector3) -> MeshInstance3D:
-    var wheel := MeshInstance3D.new()
-    var cylinder := CylinderMesh.new()
-    cylinder.top_radius = WHEEL_RADIUS
-    cylinder.bottom_radius = WHEEL_RADIUS
-    cylinder.height = 0.18
-    wheel.mesh = cylinder
+func _make_wheel(offset: Vector3, tire_material: Material, rim_material: Material, hub_material: Material) -> Node3D:
+    var wheel := Node3D.new()
+    wheel.name = "DetailedWheel"
     wheel.position = offset
-    wheel.rotation_degrees.z = 90.0
-    wheel.material_override = _material(Color(0.025, 0.03, 0.035), 0.95, 0.0)
     bike.add_child(wheel)
+
+    var tire := CylinderMesh.new()
+    tire.top_radius = WHEEL_RADIUS
+    tire.bottom_radius = WHEEL_RADIUS
+    tire.height = 0.22
+    tire.radial_segments = 36
+    var tire_instance := MeshInstance3D.new()
+    tire_instance.mesh = tire
+    tire_instance.rotation.z = PI * 0.5
+    tire_instance.material_override = tire_material
+    wheel.add_child(tire_instance)
+
+    var rim := CylinderMesh.new()
+    rim.top_radius = 0.285
+    rim.bottom_radius = 0.285
+    rim.height = 0.235
+    rim.radial_segments = 32
+    var rim_instance := MeshInstance3D.new()
+    rim_instance.mesh = rim
+    rim_instance.rotation.z = PI * 0.5
+    rim_instance.material_override = rim_material
+    wheel.add_child(rim_instance)
+
+    var disc := CylinderMesh.new()
+    disc.top_radius = 0.215
+    disc.bottom_radius = 0.215
+    disc.height = 0.245
+    disc.radial_segments = 32
+    var disc_instance := MeshInstance3D.new()
+    disc_instance.mesh = disc
+    disc_instance.rotation.z = PI * 0.5
+    disc_instance.material_override = hub_material
+    wheel.add_child(disc_instance)
+
+    var hub := SphereMesh.new()
+    hub.radius = 0.105
+    hub.height = 0.21
+    hub.radial_segments = 12
+    hub.rings = 6
+    var hub_instance := MeshInstance3D.new()
+    hub_instance.mesh = hub
+    hub_instance.scale = Vector3(0.75, 1.0, 1.0)
+    hub_instance.material_override = rim_material
+    wheel.add_child(hub_instance)
+
+    for i in range(14):
+        var angle := TAU * float(i) / 14.0
+        var endpoint := Vector3(0.0, cos(angle) * 0.265, sin(angle) * 0.265)
+        _add_tube(wheel, Vector3(-0.075, 0.0, 0.0), endpoint, 0.008, rim_material)
+        _add_tube(wheel, Vector3(0.075, 0.0, 0.0), endpoint, 0.008, rim_material)
+
+    for i in range(34):
+        var angle := TAU * float(i) / 34.0
+        var rib := MeshInstance3D.new()
+        var rib_mesh := BoxMesh.new()
+        rib_mesh.size = Vector3(0.24, 0.025, 0.045)
+        rib.mesh = rib_mesh
+        rib.position = Vector3(0.0, cos(angle) * (WHEEL_RADIUS - 0.006), sin(angle) * (WHEEL_RADIUS - 0.006))
+        rib.rotation.x = -angle
+        rib.material_override = tire_material
+        wheel.add_child(rib)
     return wheel
 
-func _add_colored_box(node_name: String, offset: Vector3, size: Vector3, color: Color) -> void:
-    var mesh := MeshInstance3D.new()
-    mesh.name = node_name
-    var box := BoxMesh.new()
-    box.size = size
-    mesh.mesh = box
-    mesh.position = offset
-    mesh.material_override = _material(color, 0.55, 0.12)
-    bike.add_child(mesh)
+func _add_tube(parent: Node3D, a: Vector3, b: Vector3, radius: float, material: Material) -> void:
+    var direction := b - a
+    var length := direction.length()
+    if length < 0.001:
+        return
+    var cylinder := CylinderMesh.new()
+    cylinder.top_radius = radius
+    cylinder.bottom_radius = radius
+    cylinder.height = length
+    cylinder.radial_segments = 8
+    var instance := MeshInstance3D.new()
+    instance.mesh = cylinder
+    instance.position = (a + b) * 0.5
+    instance.quaternion = Quaternion(Vector3.UP, direction.normalized())
+    instance.material_override = material
+    parent.add_child(instance)
 
-func _add_colored_sphere(node_name: String, offset: Vector3, radius: float, color: Color) -> void:
-    var mesh := MeshInstance3D.new()
-    mesh.name = node_name
-    var sphere := SphereMesh.new()
-    sphere.radius = radius
-    sphere.height = radius * 2.0
-    mesh.mesh = sphere
-    mesh.position = offset
-    mesh.material_override = _material(color, 0.38, 0.22)
-    bike.add_child(mesh)
+func _add_box(parent: Node3D, node_name: String, position: Vector3, size: Vector3, material: Material) -> void:
+    var instance := MeshInstance3D.new()
+    instance.name = node_name
+    var mesh := BoxMesh.new()
+    mesh.size = size
+    instance.mesh = mesh
+    instance.position = position
+    instance.material_override = material
+    parent.add_child(instance)
+
+func _add_sphere(parent: Node3D, node_name: String, position: Vector3, scale: Vector3, material: Material) -> void:
+    var instance := MeshInstance3D.new()
+    instance.name = node_name
+    var mesh := SphereMesh.new()
+    mesh.radius = 0.5
+    mesh.height = 1.0
+    mesh.radial_segments = 12
+    mesh.rings = 8
+    instance.mesh = mesh
+    instance.position = position
+    instance.scale = scale
+    instance.material_override = material
+    parent.add_child(instance)
 
 func _material(color: Color, roughness: float, metallic: float) -> StandardMaterial3D:
     var material := StandardMaterial3D.new()
     material.albedo_color = color
     material.roughness = roughness
     material.metallic = metallic
+    material.metallic_specular = 0.72
+    return material
+
+func _emissive_material(color: Color, energy: float) -> StandardMaterial3D:
+    var material := _material(color, 0.22, 0.0)
+    material.emission_enabled = true
+    material.emission = color
+    material.emission_energy_multiplier = energy
     return material
 
 func _build_camera() -> void:
     camera = Camera3D.new()
-    camera.name = "FollowCamera"
-    camera.position = Vector3(4.0, 4.0, 9.5)
-    camera.fov = 72.0
+    camera.name = "ThirdPersonCinematicCamera"
+    camera.fov = 62.0
+    camera.near = 0.08
+    camera.far = 520.0
     camera.current = true
     add_child(camera)
-    camera.look_at(bike.global_position + Vector3(0, 0.6, 0), Vector3.UP)
-
-func _update_camera(delta: float) -> void:
-    if not is_instance_valid(camera):
-        return
-    var target := bike.global_position + Vector3(0, 0.55, 0)
-    var desired := bike.global_position + bike.global_transform.basis.z * 8.8 + Vector3(4.2, 3.4, 0)
-    camera.global_position = camera.global_position.lerp(desired, 1.0 - exp(-3.8 * delta))
+    var target := bike.global_position + Vector3(0.0, 0.72, 0.0)
+    camera.global_position = bike.global_position + bike.global_transform.basis.z * 9.0 + Vector3(3.2, 4.2, 0.0)
     camera.look_at(target, Vector3.UP)
 
-func _update_wheel(ray: RayCast3D, wheel: MeshInstance3D, delta: float) -> void:
+func _update_camera(delta: float) -> void:
+    if not is_instance_valid(camera) or not is_instance_valid(bike):
+        return
+    var speed_ratio := clampf(bike.linear_velocity.length() / max_speed, 0.0, 1.0)
+    var behind := bike.global_transform.basis.z * (8.5 + speed_ratio * 2.2)
+    var side := bike.global_transform.basis.x * (2.8 + speed_ratio * 0.9)
+    var desired := bike.global_position + behind + side + Vector3.UP * (3.4 + speed_ratio * 0.75)
+    var target := bike.global_position + Vector3.UP * 0.62 + (-bike.global_transform.basis.z * 2.0)
+    camera.global_position = camera.global_position.lerp(desired, 1.0 - exp(-3.2 * delta))
+    camera.look_at(target, Vector3.UP)
+
+func _update_wheel(ray: RayCast3D, wheel: Node3D, delta: float) -> void:
+    if not is_instance_valid(wheel):
+        return
     if ray.is_colliding():
         var hit_point := ray.get_collision_point()
-        var target_position := bike.to_local(hit_point) + Vector3(0, WHEEL_RADIUS, 0)
-        wheel.position = wheel.position.lerp(target_position, 1.0 - exp(-18.0 * delta))
+        var target_position := bike.to_local(hit_point) + Vector3(0.0, WHEEL_RADIUS, 0.0)
+        wheel.position = wheel.position.lerp(target_position, 1.0 - exp(-22.0 * delta))
     else:
-        wheel.position.y = move_toward(wheel.position.y, -0.58, delta * 1.8)
-    var rotation_amount := bike.linear_velocity.length() * delta / WHEEL_RADIUS
-    wheel.rotate_object_local(Vector3.RIGHT, rotation_amount)
+        wheel.position.y = move_toward(wheel.position.y, -0.52, delta * 2.0)
+    var forward_speed := bike.linear_velocity.dot(-bike.global_transform.basis.z)
+    wheel.rotate_object_local(Vector3.RIGHT, forward_speed * delta / WHEEL_RADIUS)
 
 func _build_hud() -> void:
     var layer := CanvasLayer.new()
-    layer.name = "HUD"
+    layer.name = "RaceHUD"
     add_child(layer)
 
+    var title := Label.new()
+    title.text = "GRAVITY DEFIED 3D"
+    title.position = Vector2(26.0, 18.0)
+    title.add_theme_font_size_override("font_size", 25)
+    title.add_theme_color_override("font_color", Color(0.95, 0.97, 0.98))
+    title.add_theme_constant_override("outline_size", 3)
+    title.add_theme_color_override("font_outline_color", Color(0.03, 0.045, 0.055, 0.82))
+    layer.add_child(title)
+
+    var subtitle := Label.new()
+    subtitle.text = "ALPINE PASS  /  STAGE 01"
+    subtitle.position = Vector2(28.0, 55.0)
+    subtitle.add_theme_font_size_override("font_size", 14)
+    subtitle.add_theme_color_override("font_color", Color(0.81, 0.87, 0.88))
+    layer.add_child(subtitle)
+
     var panel := PanelContainer.new()
-    panel.position = Vector2(22, 20)
+    panel.position = Vector2(25.0, 92.0)
+    panel.custom_minimum_size = Vector2(188.0, 62.0)
+    var panel_style := StyleBoxFlat.new()
+    panel_style.bg_color = Color(0.025, 0.04, 0.055, 0.72)
+    panel_style.corner_radius_top_left = 10
+    panel_style.corner_radius_top_right = 10
+    panel_style.corner_radius_bottom_left = 10
+    panel_style.corner_radius_bottom_right = 10
+    panel_style.content_margin_left = 14
+    panel_style.content_margin_right = 14
+    panel_style.content_margin_top = 7
+    panel_style.content_margin_bottom = 7
+    panel.add_theme_stylebox_override("panel", panel_style)
     layer.add_child(panel)
+
+    var info := VBoxContainer.new()
+    panel.add_child(info)
     speed_label = Label.new()
-    speed_label.text = "SPEED   000 km/h"
-    speed_label.add_theme_font_size_override("font_size", 25)
-    speed_label.add_theme_color_override("font_color", Color(0.94, 0.96, 0.98))
-    panel.add_child(speed_label)
+    speed_label.text = "000  KM/H"
+    speed_label.add_theme_font_size_override("font_size", 26)
+    speed_label.add_theme_color_override("font_color", Color(0.97, 0.98, 0.98))
+    info.add_child(speed_label)
+    distance_label = Label.new()
+    distance_label.text = "0000 M"
+    distance_label.add_theme_font_size_override("font_size", 13)
+    distance_label.add_theme_color_override("font_color", Color(0.67, 0.78, 0.80))
+    info.add_child(distance_label)
 
     var hint := Label.new()
-    hint.text = "W / ↑  GAS     S / SPACE  BRAKE     A / D  STEER     Q / E  AIR CONTROL"
-    hint.position = Vector2(22, 70)
-    hint.add_theme_font_size_override("font_size", 15)
-    hint.add_theme_color_override("font_color", Color(0.88, 0.91, 0.94))
+    hint.text = "W / GAS     S / BRAKE     A-D / STEER     Q-E / LEAN"
+    hint.position = Vector2(27.0, 166.0)
+    hint.add_theme_font_size_override("font_size", 12)
+    hint.add_theme_color_override("font_color", Color(0.82, 0.87, 0.89))
     layer.add_child(hint)
 
 func _build_touch_controls() -> void:
     var layer := CanvasLayer.new()
     layer.name = "TouchControls"
     add_child(layer)
+    _add_touch_button(layer, "LEFT", "steer_left", Vector2(24.0, -126.0), Vector2(104.0, 92.0), Color(0.045, 0.085, 0.12, 0.88), false)
+    _add_touch_button(layer, "RIGHT", "steer_right", Vector2(140.0, -126.0), Vector2(104.0, 92.0), Color(0.045, 0.085, 0.12, 0.88), false)
+    _add_touch_button(layer, "BRAKE", "brake", Vector2(-242.0, -126.0), Vector2(104.0, 92.0), Color(0.56, 0.075, 0.055, 0.92), true)
+    _add_touch_button(layer, "GAS", "throttle", Vector2(-126.0, -126.0), Vector2(104.0, 92.0), Color(0.055, 0.36, 0.18, 0.92), true)
+    _add_touch_button(layer, "LEAN", "lean_back", Vector2(-126.0, -232.0), Vector2(104.0, 72.0), Color(0.075, 0.15, 0.22, 0.88), false)
+    _add_touch_button(layer, "PITCH", "lean_forward", Vector2(-126.0, -316.0), Vector2(104.0, 72.0), Color(0.075, 0.15, 0.22, 0.88), false)
 
-    _add_touch_button(layer, "LEFT", "steer_left", Vector2(28, -142), Vector2(92, 92), Color(0.12, 0.19, 0.27, 0.88))
-    _add_touch_button(layer, "RIGHT", "steer_right", Vector2(132, -142), Vector2(92, 92), Color(0.12, 0.19, 0.27, 0.88))
-    _add_touch_button(layer, "BRAKE", "brake", Vector2(-220, -142), Vector2(92, 92), Color(0.66, 0.12, 0.08, 0.92))
-    _add_touch_button(layer, "GAS", "throttle", Vector2(-116, -142), Vector2(92, 92), Color(0.08, 0.38, 0.20, 0.92))
-    _add_touch_button(layer, "LEAN", "lean_back", Vector2(-116, -246), Vector2(92, 72), Color(0.16, 0.25, 0.39, 0.88))
-    _add_touch_button(layer, "PITCH", "lean_forward", Vector2(-116, -326), Vector2(92, 72), Color(0.16, 0.25, 0.39, 0.88))
-
-func _add_touch_button(parent: CanvasLayer, caption: String, action: String, offset: Vector2, size: Vector2, color: Color) -> void:
+func _add_touch_button(parent: CanvasLayer, caption: String, action: String, offset: Vector2, size: Vector2, color: Color, right_side: bool) -> void:
     var button := Button.new()
+    button.name = "Touch_" + action
     button.text = caption
     button.focus_mode = Control.FOCUS_NONE
     button.mouse_filter = Control.MOUSE_FILTER_STOP
+    button.action_mode = BaseButton.ACTION_MODE_BUTTON_PRESS
     button.custom_minimum_size = size
     button.size = size
-    button.anchor_left = 0.0 if offset.x >= 0.0 else 1.0
+    button.anchor_left = 1.0 if right_side else 0.0
     button.anchor_right = button.anchor_left
     button.anchor_top = 1.0
     button.anchor_bottom = 1.0
     button.position = offset
-    button.add_theme_font_size_override("font_size", 17)
-    var style := StyleBoxFlat.new()
-    style.bg_color = color
-    style.corner_radius_top_left = 18
-    style.corner_radius_top_right = 18
-    style.corner_radius_bottom_left = 18
-    style.corner_radius_bottom_right = 18
-    button.add_theme_stylebox_override("normal", style)
-    button.add_theme_stylebox_override("pressed", style)
+    button.add_theme_font_size_override("font_size", 18)
+    button.add_theme_color_override("font_color", Color(0.97, 0.98, 0.98))
+    button.add_theme_color_override("font_hover_color", Color.WHITE)
+
+    var normal := StyleBoxFlat.new()
+    normal.bg_color = color
+    normal.border_color = Color(0.78, 0.86, 0.88, 0.45)
+    normal.set_border_width_all(1)
+    normal.corner_radius_top_left = 15
+    normal.corner_radius_top_right = 15
+    normal.corner_radius_bottom_left = 15
+    normal.corner_radius_bottom_right = 15
+    var pressed := normal.duplicate() as StyleBoxFlat
+    pressed.bg_color = color.lightened(0.22)
+    button.add_theme_stylebox_override("normal", normal)
+    button.add_theme_stylebox_override("hover", normal)
+    button.add_theme_stylebox_override("pressed", pressed)
     button.button_down.connect(func():
         held_actions[action] = true
         Input.action_press(action)
