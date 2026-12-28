@@ -96,8 +96,10 @@ func _physics_process(delta: float) -> void:
 
     # Front and rear axles use separate rates to reflect their different
     # loads and linkage leverage while retaining one shared suspension model.
-    _apply_suspension(front_ray, 0.94, 0.98, 0.88)
-    _apply_suspension(rear_ray, 1.06, 1.04, 1.08)
+    var front_load := _apply_suspension(front_ray, 0.94, 0.98, 0.88)
+    var rear_load := _apply_suspension(rear_ray, 1.06, 1.04, 1.08)
+    _apply_tire_grip(front_ray, front_load, 0.92)
+    _apply_tire_grip(rear_ray, rear_load, 1.08)
 
     var front_grounded := front_ray.is_colliding()
     var rear_grounded := rear_ray.is_colliding()
@@ -186,18 +188,18 @@ func _reset_bike() -> void:
         rear_wheel.position = Vector3(0.0, -0.40, WHEELBASE * 0.5)
     _last_bike_position = bike.global_position
 
-func _apply_suspension(ray: RayCast3D, spring_scale: float, damping_scale: float, bump_scale: float) -> void:
+func _apply_suspension(ray: RayCast3D, spring_scale: float, damping_scale: float, bump_scale: float) -> float:
     if not is_instance_valid(ray):
-        return
+        return 0.0
     ray.force_raycast_update()
     if not ray.is_colliding():
-        return
+        return 0.0
     var hit_point := ray.get_collision_point()
     var hit_normal := ray.get_collision_normal().normalized()
     var distance := ray.global_position.distance_to(hit_point)
     var compression := clampf(0.62 + WHEEL_RADIUS - distance, 0.0, 0.62)
     if compression <= 0.0:
-        return
+        return 0.0
     var local_point := bike.to_local(hit_point)
     var point_velocity: Vector3 = bike.get_velocity_at_local_position(local_point)
     var normal_velocity := point_velocity.dot(hit_normal)
@@ -208,21 +210,46 @@ func _apply_suspension(ray: RayCast3D, spring_scale: float, damping_scale: float
     # rear linkage a little more support under the combined bike/rider load.
     var axle_spring := suspension_strength * spring_scale
     var axle_damping := suspension_damping * damping_scale
-
-    # Compression damping rises deeper into the stroke and during fast impacts.
-    # Rebound is tuned separately so neither axle launches the chassis after landing.
     var compression_damping := axle_damping * (1.0 + compression * 1.6)
     compression_damping *= 1.0 + minf(compression_speed / 8.0, 1.5) * 0.45
     var rebound_damping := axle_damping * 0.72 * (1.0 + compression * 0.8)
     var damping_force := -compression_speed * compression_damping + rebound_speed * rebound_damping
 
-    # Both axles share the same progressive stroke curve, but the rear linkage
-    # has its own bump-stop leverage to avoid bottoming under landing load.
+    # Progressive spring and a quadratic bump stop protect the final part
+    # of travel without making the initial stroke unnecessarily harsh.
     var progressive_rate := 1.0 + compression * 1.25
     var bump_stop_ratio := clampf((compression - 0.46) / 0.16, 0.0, 1.0)
     var bump_stop_force := bump_stop_ratio * bump_stop_ratio * axle_spring * 0.9 * bump_scale
     var spring_force := maxf(0.0, compression * axle_spring * progressive_rate + bump_stop_force - damping_force)
     bike.apply_force(hit_normal * spring_force, hit_point - bike.global_position)
+    return spring_force
+
+
+func _apply_tire_grip(ray: RayCast3D, normal_load: float, grip_scale: float) -> void:
+    if normal_load <= 0.0 or not is_instance_valid(ray) or not ray.is_colliding():
+        return
+
+    var hit_point := ray.get_collision_point()
+    var hit_normal := ray.get_collision_normal().normalized()
+    var local_point := bike.to_local(hit_point)
+    var point_velocity: Vector3 = bike.get_velocity_at_local_position(local_point)
+
+    # Resolve lateral slip along the contact plane, not world horizontal.
+    var lateral_axis := bike.global_transform.basis.x
+    lateral_axis = (lateral_axis - hit_normal * lateral_axis.dot(hit_normal)).normalized()
+    if lateral_axis.length_squared() < 0.5:
+        return
+
+    var lateral_speed := point_velocity.dot(lateral_axis)
+    if absf(lateral_speed) < 0.025:
+        return
+
+    # Tire force grows with slip speed but is capped by the available normal
+    # load, so a lightly loaded wheel cannot apply unrealistic cornering force.
+    var response_force := -lateral_axis * lateral_speed * bike.mass * 2.4 * grip_scale
+    var friction_limit := normal_load * 1.12 * grip_scale
+    var grip_force := response_force.limit_length(friction_limit)
+    bike.apply_force(grip_force, hit_point - bike.global_position)
 
 func _path_point(t: float) -> Vector3:
     var x := sin(t * PI * 2.15) * 5.8 + sin(t * PI * 6.4) * 1.35 + sin(t * PI * 11.0) * 0.45
