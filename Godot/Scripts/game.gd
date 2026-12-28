@@ -94,8 +94,10 @@ func _physics_process(delta: float) -> void:
         bike.apply_central_force(-forward * signf(forward_speed) * brake * brake_force)
     bike.apply_central_force(-bike.linear_velocity * 19.0)
 
-    _apply_suspension(front_ray)
-    _apply_suspension(rear_ray)
+    # Front and rear axles use separate rates to reflect their different
+    # loads and linkage leverage while retaining one shared suspension model.
+    _apply_suspension(front_ray, 0.94, 0.98, 0.88)
+    _apply_suspension(rear_ray, 1.06, 1.04, 1.08)
 
     var front_grounded := front_ray.is_colliding()
     var rear_grounded := rear_ray.is_colliding()
@@ -184,7 +186,7 @@ func _reset_bike() -> void:
         rear_wheel.position = Vector3(0.0, -0.40, WHEELBASE * 0.5)
     _last_bike_position = bike.global_position
 
-func _apply_suspension(ray: RayCast3D) -> void:
+func _apply_suspension(ray: RayCast3D, spring_scale: float, damping_scale: float, bump_scale: float) -> void:
     if not is_instance_valid(ray):
         return
     ray.force_raycast_update()
@@ -202,20 +204,24 @@ func _apply_suspension(ray: RayCast3D) -> void:
     var compression_speed := maxf(0.0, -normal_velocity)
     var rebound_speed := maxf(0.0, normal_velocity)
 
+    # Axle-specific tuning preserves a compliant front fork and gives the
+    # rear linkage a little more support under the combined bike/rider load.
+    var axle_spring := suspension_strength * spring_scale
+    var axle_damping := suspension_damping * damping_scale
+
     # Compression damping rises deeper into the stroke and during fast impacts.
-    # Rebound damping is softer, allowing the wheel to extend after a landing
-    # instead of kicking the chassis back into the air.
-    var compression_damping := suspension_damping * (1.0 + compression * 1.6)
+    # Rebound is tuned separately so neither axle launches the chassis after landing.
+    var compression_damping := axle_damping * (1.0 + compression * 1.6)
     compression_damping *= 1.0 + minf(compression_speed / 8.0, 1.5) * 0.45
-    var rebound_damping := suspension_damping * 0.72 * (1.0 + compression * 0.8)
+    var rebound_damping := axle_damping * 0.72 * (1.0 + compression * 0.8)
     var damping_force := -compression_speed * compression_damping + rebound_speed * rebound_damping
 
-    # Progressive spring rate and a quadratic bump stop protect the final
-    # part of travel without making the initial suspension stroke harsh.
+    # Both axles share the same progressive stroke curve, but the rear linkage
+    # has its own bump-stop leverage to avoid bottoming under landing load.
     var progressive_rate := 1.0 + compression * 1.25
     var bump_stop_ratio := clampf((compression - 0.46) / 0.16, 0.0, 1.0)
-    var bump_stop_force := bump_stop_ratio * bump_stop_ratio * suspension_strength * 0.9
-    var spring_force := maxf(0.0, compression * suspension_strength * progressive_rate + bump_stop_force - damping_force)
+    var bump_stop_force := bump_stop_ratio * bump_stop_ratio * axle_spring * 0.9 * bump_scale
+    var spring_force := maxf(0.0, compression * axle_spring * progressive_rate + bump_stop_force - damping_force)
     bike.apply_force(hit_normal * spring_force, hit_point - bike.global_position)
 
 func _path_point(t: float) -> Vector3:
