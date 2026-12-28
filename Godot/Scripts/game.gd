@@ -1006,7 +1006,7 @@ func _add_tube(parent: Node3D, a: Vector3, b: Vector3, radius: float, material: 
     instance.material_override = material
     parent.add_child(instance)
 
-func _add_box(parent: Node3D, node_name: String, position: Vector3, size: Vector3, material: Material) -> void:
+func _add_box(parent: Node3D, node_name: String, position: Vector3, size: Vector3, material: Material) -> MeshInstance3D:
     var instance := MeshInstance3D.new()
     instance.name = node_name
     var mesh := BoxMesh.new()
@@ -1015,8 +1015,9 @@ func _add_box(parent: Node3D, node_name: String, position: Vector3, size: Vector
     instance.position = position
     instance.material_override = material
     parent.add_child(instance)
+    return instance
 
-func _add_sphere(parent: Node3D, node_name: String, position: Vector3, scale: Vector3, material: Material) -> void:
+func _add_sphere(parent: Node3D, node_name: String, position: Vector3, scale: Vector3, material: Material) -> MeshInstance3D:
     var instance := MeshInstance3D.new()
     instance.name = node_name
     var mesh := SphereMesh.new()
@@ -1029,6 +1030,7 @@ func _add_sphere(parent: Node3D, node_name: String, position: Vector3, scale: Ve
     instance.scale = scale
     instance.material_override = material
     parent.add_child(instance)
+    return instance
 
 func _material(color: Color, roughness: float, metallic: float) -> StandardMaterial3D:
     var material := StandardMaterial3D.new()
