@@ -250,15 +250,28 @@ func _reset_bike(target_progress: float = -0.018) -> void:
         return
     var progress_t := clampf(target_progress, -0.018, 1.02)
     var road_point := _path_point(progress_t)
-    var tangent := _path_tangent(progress_t)
+    var road_frame := _track_frame(progress_t)
+    # Restore the complete road frame, including banking. A world-up look_at
+    # left the chassis twisted on berms and could point the suspension rays
+    # away from the track after a recovery.
+    bike.global_transform = Transform3D(road_frame, road_point + road_frame.y * 1.10)
     bike.linear_velocity = Vector3.ZERO
     bike.angular_velocity = Vector3.ZERO
-    bike.global_position = road_point + Vector3.UP * 1.08
-    bike.look_at(bike.global_position + tangent, Vector3.UP)
+    bike.constant_force = Vector3.ZERO
+    bike.constant_torque = Vector3.ZERO
+    bike.sleeping = false
+    _previous_forward_speed = 0.0
+    _was_grounded = false
+    _landing_reaction = 0.0
+    _rider_pitch_feedback = 0.0
     if is_instance_valid(front_wheel):
         front_wheel.position = Vector3(0.0, -0.40, -WHEELBASE * 0.5)
     if is_instance_valid(rear_wheel):
         rear_wheel.position = Vector3(0.0, -0.40, WHEELBASE * 0.5)
+    if is_instance_valid(front_ray):
+        front_ray.force_raycast_update()
+    if is_instance_valid(rear_ray):
+        rear_ray.force_raycast_update()
     _last_bike_position = bike.global_position
 
 func _apply_suspension(ray: RayCast3D, spring_scale: float, damping_scale: float, bump_scale: float) -> float:
