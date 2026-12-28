@@ -1294,7 +1294,7 @@ func _set_dynamic_tube(instance: MeshInstance3D, a: Vector3, b: Vector3) -> void
     var direction := b - a
     var length := maxf(direction.length(), 0.01)
     var cylinder := instance.mesh as CylinderMesh
-    if cylinder != null:
+    if cylinder != null and absf(cylinder.height - length) > 0.002:
         cylinder.height = length
     instance.position = (a + b) * 0.5
     instance.quaternion = Quaternion(Vector3.UP, direction.normalized())
