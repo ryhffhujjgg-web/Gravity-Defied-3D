@@ -96,16 +96,31 @@ func _physics_process(delta: float) -> void:
 
     # Front and rear axles use separate rates to reflect their different
     # loads and linkage leverage while retaining one shared suspension model.
-    var front_load := _apply_suspension(front_ray, 0.94, 0.98, 0.88)
-    var rear_load := _apply_suspension(rear_ray, 1.06, 1.04, 1.08)
-    _apply_tire_grip(front_ray, front_load, 0.92)
-    _apply_tire_grip(rear_ray, rear_load, 1.08)
+    var front_spring_force := _apply_suspension(front_ray, 0.94, 0.98, 0.88)
+    var rear_spring_force := _apply_suspension(rear_ray, 1.06, 1.04, 1.08)
 
     var front_grounded := front_ray.is_colliding()
     var rear_grounded := rear_ray.is_colliding()
     var grounded := front_grounded or rear_grounded
     var longitudinal_acceleration := (forward_speed - _previous_forward_speed) / maxf(delta, 0.001)
     _previous_forward_speed = forward_speed
+
+    # Estimate longitudinal load transfer around the bike/rider centre of
+    # mass. Acceleration unloads the front axle; braking loads it. Clamp the
+    # estimate so bumps and collision impulses cannot create negative loads.
+    var load_transfer := bike.mass * clampf(longitudinal_acceleration, -12.0, 8.0) * 0.52 / WHEELBASE
+    var total_weight := bike.mass * 9.81
+    var front_static_share := 0.48
+    var front_dynamic_load := clampf(total_weight * front_static_share - load_transfer, total_weight * 0.15, total_weight * 0.85)
+    var rear_dynamic_load := clampf(total_weight - front_dynamic_load, total_weight * 0.15, total_weight * 0.85)
+    var front_contact_load := front_dynamic_load if front_grounded else 0.0
+    var rear_contact_load := rear_dynamic_load if rear_grounded else 0.0
+    # Suspension compression contributes transient support on hard landings,
+    # while the dynamic axle estimate governs normal tire grip in steady riding.
+    front_contact_load = minf(total_weight * 1.65, maxf(front_contact_load, front_spring_force * 0.22))
+    rear_contact_load = minf(total_weight * 1.65, maxf(rear_contact_load, rear_spring_force * 0.22))
+    _apply_tire_grip(front_ray, front_contact_load, 0.92)
+    _apply_tire_grip(rear_ray, rear_contact_load, 1.08)
     _rider_pitch_feedback = lerpf(_rider_pitch_feedback, clampf(-longitudinal_acceleration * 0.0028, -0.105, 0.105), 1.0 - exp(-5.5 * delta))
     if grounded and not _was_grounded:
         _landing_reaction = clampf(bike.linear_velocity.length() * 0.006, 0.0, 0.12)
