@@ -76,6 +76,8 @@ var respawn_audio: AudioStreamPlayer
 var checkpoint_audio: AudioStreamPlayer
 var finish_audio: AudioStreamPlayer
 var _was_braking: bool = false
+var _steering_input: float = 0.0
+var _steering_angle_current: float = 0.0
 
 func _ready() -> void:
     Engine.max_fps = 60
@@ -117,6 +119,12 @@ func _physics_process(delta: float) -> void:
     var steer := maxf(Input.get_action_strength("steer_right"), 1.0 if held_actions.get("steer_right", false) else 0.0) - maxf(Input.get_action_strength("steer_left"), 1.0 if held_actions.get("steer_left", false) else 0.0)
     var lean := maxf(Input.get_action_strength("lean_forward"), 1.0 if held_actions.get("lean_forward", false) else 0.0) - maxf(Input.get_action_strength("lean_back"), 1.0 if held_actions.get("lean_back", false) else 0.0)
 
+    # Touch controls are digital, so filter their input before it reaches the
+    # tire model. Faster release than engagement keeps the bike responsive
+    # without snapping the front wheel when a finger moves between buttons.
+    var steer_rate := 2.25 if absf(steer) > absf(_steering_input) else 3.4
+    _steering_input = move_toward(_steering_input, steer, steer_rate * delta)
+
     var forward := -bike.global_transform.basis.z
     var forward_speed := bike.linear_velocity.dot(forward)
     var speed := bike.linear_velocity.length()
@@ -152,8 +160,10 @@ func _physics_process(delta: float) -> void:
     rear_contact_load = minf(total_weight * 1.65, maxf(rear_contact_load, rear_spring_force * 0.22))
     # Steering angle decreases with speed to keep high-speed corrections
     # stable while preserving useful low-speed manoeuvrability.
-    var steering_angle := steer * lerpf(0.34, 0.17, clampf(absf(forward_speed) / max_speed, 0.0, 1.0))
-    _apply_tire_grip(front_ray, front_contact_load, 0.92, brake, 0.62, steering_angle)
+    var speed_steering_limit := lerpf(0.245, 0.095, clampf(absf(forward_speed) / max_speed, 0.0, 1.0))
+    var steering_target := _steering_input * speed_steering_limit
+    _steering_angle_current = move_toward(_steering_angle_current, steering_target, 0.72 * delta)
+    _apply_tire_grip(front_ray, front_contact_load, 0.92, brake, 0.62, _steering_angle_current)
     _apply_tire_grip(rear_ray, rear_contact_load, 1.08, brake, 0.38, 0.0)
     # Retain predictable braking while airborne, when neither tire can
     # transmit force through the ground contact patch.
@@ -192,7 +202,7 @@ func _physics_process(delta: float) -> void:
         var air_right := bike.global_transform.basis.x.normalized()
         var air_forward := forward.normalized()
         bike.apply_torque(air_right * (-lean * 320.0))
-        bike.apply_torque(air_forward * (-steer * 190.0))
+        bike.apply_torque(air_forward * (-_steering_input * 145.0))
 
         # Dampen only pitch/roll spin while airborne. Yaw is left free so
         # steering and the bike's existing momentum are not artificially locked.
@@ -231,8 +241,8 @@ func _physics_process(delta: float) -> void:
     _update_tire_marks(delta, brake, rear_grounded, forward_speed)
     _update_suspension_visuals()
     if is_instance_valid(front_wheel):
-        front_wheel.rotation.y = lerpf(front_wheel.rotation.y, steer * 0.30, 1.0 - exp(-10.0 * delta))
-    _update_rider_pose(lean, steer, forward_speed, delta)
+        front_wheel.rotation.y = lerpf(front_wheel.rotation.y, _steering_angle_current, 1.0 - exp(-7.0 * delta))
+    _update_rider_pose(lean, _steering_input, forward_speed, delta)
     _update_camera(delta)
     _update_audio(throttle, brake, forward_speed, delta)
 
