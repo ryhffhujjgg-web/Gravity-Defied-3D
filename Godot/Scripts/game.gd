@@ -391,24 +391,23 @@ func _add_road_edge_markers() -> void:
     var marker_material := _material(Color(0.66, 0.60, 0.46), 0.94, 0.0)
     var rng := RandomNumberGenerator.new()
     rng.seed = 38041
-    for i in range(110):
+    var stone_mesh := SphereMesh.new()
+    stone_mesh.radius = 0.085
+    stone_mesh.height = 0.095
+    stone_mesh.radial_segments = 7
+    stone_mesh.rings = 4
+    var transforms: Array[Transform3D] = []
+    for i in range(150):
         var t := rng.randf_range(0.015, 1.04)
         var center := _path_point(t)
         var side := -1.0 if rng.randf() < 0.5 else 1.0
         var lateral := side * rng.randf_range(4.5, 7.6)
         var tangent := _path_tangent(t)
         var right := tangent.cross(Vector3.UP).normalized()
-        var stone := MeshInstance3D.new()
-        var mesh := SphereMesh.new()
-        mesh.radius = rng.randf_range(0.045, 0.12)
-        mesh.height = mesh.radius * 1.1
-        mesh.radial_segments = 7
-        mesh.rings = 4
-        stone.mesh = mesh
-        stone.position = center + right * lateral + Vector3.UP * 0.02
-        stone.scale = Vector3(rng.randf_range(1.0, 2.2), rng.randf_range(0.45, 0.85), rng.randf_range(1.0, 1.8))
-        stone.material_override = marker_material
-        add_child(stone)
+        var scale := Vector3(rng.randf_range(0.7, 1.8), rng.randf_range(0.4, 0.8), rng.randf_range(0.7, 1.5))
+        var basis := Basis.from_euler(Vector3(rng.randf_range(-0.2, 0.2), rng.randf_range(-PI, PI), rng.randf_range(-0.2, 0.2))).scaled(scale)
+        transforms.append(Transform3D(basis, center + right * lateral + Vector3.UP * 0.025))
+    _add_multimesh(stone_mesh, transforms, marker_material, "TracksideLooseGravel")
 
 func _build_scenery() -> void:
     var rng := RandomNumberGenerator.new()
@@ -427,7 +426,7 @@ func _build_scenery() -> void:
 
     var trunk_transforms: Array[Transform3D] = []
     var canopy_transforms: Array[Transform3D] = []
-    for i in range(74):
+    for i in range(92):
         var t := rng.randf_range(-0.01, 1.08)
         var center := _path_point(t)
         var side := -1.0 if i % 2 == 0 else 1.0
@@ -449,7 +448,7 @@ func _build_scenery() -> void:
     rock_mesh.radial_segments = 9
     rock_mesh.rings = 5
     var rock_transforms: Array[Transform3D] = []
-    for i in range(210):
+    for i in range(270):
         var t := rng.randf_range(-0.01, 1.08)
         var center := _path_point(t)
         var side := -1.0 if rng.randf() < 0.5 else 1.0
@@ -465,6 +464,47 @@ func _build_scenery() -> void:
         rock_transforms.append(Transform3D(basis, Vector3(x, y + scale * 0.34, z)))
     rock_material = _make_shader_material("res://Shaders/rock_surface.gdshader", Color(0.32, 0.34, 0.33))
     _add_multimesh(rock_mesh, rock_transforms, rock_material, "WeatheredBoulders")
+
+    # Dense low ground cover, batched into one draw call and kept clear of the rideable track.
+    var grass_mesh := CylinderMesh.new()
+    grass_mesh.top_radius = 0.006
+    grass_mesh.bottom_radius = 0.038
+    grass_mesh.height = 0.28
+    grass_mesh.radial_segments = 4
+    var grass_transforms: Array[Transform3D] = []
+    for i in range(1850):
+        var x := rng.randf_range(-86.0, 86.0)
+        var z := rng.randf_range(-track_length * 1.08, 12.0)
+        var path_x := _path_x_at_z(z)
+        var lateral := absf(x - path_x)
+        if lateral < ROAD_WIDTH * 0.5 + ROAD_SHOULDER + 2.0:
+            continue
+        var y := _terrain_height(x, z)
+        var height_scale := rng.randf_range(0.45, 1.55)
+        var yaw := rng.randf_range(-PI, PI)
+        var tilt := rng.randf_range(-0.18, 0.18)
+        var basis := Basis.from_euler(Vector3(tilt, yaw, rng.randf_range(-0.12, 0.12))).scaled(Vector3(rng.randf_range(0.7, 1.25), height_scale, rng.randf_range(0.7, 1.25)))
+        grass_transforms.append(Transform3D(basis, Vector3(x, y + 0.12 * height_scale, z)))
+    var grass_material := _material(Color(0.19, 0.27, 0.16), 0.98, 0.0)
+    _add_multimesh(grass_mesh, grass_transforms, grass_material, "AlpineGrassCover")
+
+    # Small scrub patches break up the bare terrain without adding per-instance nodes.
+    var scrub_mesh := SphereMesh.new()
+    scrub_mesh.radius = 0.5
+    scrub_mesh.height = 1.0
+    scrub_mesh.radial_segments = 7
+    scrub_mesh.rings = 4
+    var scrub_transforms: Array[Transform3D] = []
+    for i in range(230):
+        var x := rng.randf_range(-84.0, 84.0)
+        var z := rng.randf_range(-track_length * 1.06, 10.0)
+        if absf(x - _path_x_at_z(z)) < ROAD_WIDTH * 0.5 + ROAD_SHOULDER + 4.0:
+            continue
+        var y := _terrain_height(x, z)
+        var scale := rng.randf_range(0.25, 0.8)
+        var basis := Basis.from_euler(Vector3(0.0, rng.randf_range(-PI, PI), 0.0)).scaled(Vector3(scale * 1.5, scale * 0.55, scale))
+        scrub_transforms.append(Transform3D(basis, Vector3(x, y + scale * 0.22, z)))
+    _add_multimesh(scrub_mesh, scrub_transforms, _material(Color(0.12, 0.20, 0.13), 0.96, 0.0), "AlpineScrub")
 
     for i in range(12):
         var mountain := MeshInstance3D.new()
