@@ -42,6 +42,11 @@ var road_material: Material
 var terrain_material: Material
 var rock_material: Material
 var rear_dust_particles: GPUParticles3D
+var tire_mark_mesh: MeshInstance3D
+var tire_mark_points: Array[Vector3] = []
+var tire_mark_sides: Array[Vector3] = []
+var tire_mark_timer: float = 0.0
+var tire_mark_material: StandardMaterial3D
 var _camera_velocity := Vector3.ZERO
 var _distance_travelled := 0.0
 var _last_bike_position := Vector3.ZERO
@@ -55,6 +60,7 @@ func _ready() -> void:
     _build_scenery()
     _build_bike()
     _build_dust_effect()
+    _build_tire_marks()
     _build_camera()
     _build_hud()
     _build_touch_controls()
@@ -126,6 +132,7 @@ func _physics_process(delta: float) -> void:
     _update_wheel(front_ray, front_wheel, delta)
     _update_wheel(rear_ray, rear_wheel, delta)
     _update_dust_effect(throttle, rear_grounded, forward_speed)
+    _update_tire_marks(delta, brake, rear_grounded, forward_speed)
     _update_suspension_visuals()
     if is_instance_valid(front_wheel):
         front_wheel.rotation.y = lerpf(front_wheel.rotation.y, steer * 0.30, 1.0 - exp(-10.0 * delta))
@@ -1209,6 +1216,70 @@ func _update_dust_effect(throttle: float, rear_grounded: bool, forward_speed: fl
     var wheel_world := rear_wheel.global_position
     var emitter_position := wheel_world + bike.global_transform.basis.z * 0.16 + Vector3.DOWN * 0.12
     rear_dust_particles.global_transform = Transform3D(bike.global_transform.basis, emitter_position)
+
+
+func _build_tire_marks() -> void:
+    tire_mark_mesh = MeshInstance3D.new()
+    tire_mark_mesh.name = "RearTireGroundMarks"
+    tire_mark_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+    tire_mark_material = StandardMaterial3D.new()
+    tire_mark_material.shading_mode = BaseMaterial3D.SHADING_MODE_PER_PIXEL
+    tire_mark_material.albedo_color = Color(0.105, 0.078, 0.052, 0.58)
+    tire_mark_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+    tire_mark_material.roughness = 1.0
+    tire_mark_material.cull_mode = BaseMaterial3D.CULL_DISABLED
+    tire_mark_mesh.material_override = tire_mark_material
+    add_child(tire_mark_mesh)
+
+
+func _update_tire_marks(delta: float, brake: float, rear_grounded: bool, forward_speed: float) -> void:
+    tire_mark_timer = maxf(0.0, tire_mark_timer - delta)
+    if not rear_grounded or not rear_ray.is_colliding() or absf(forward_speed) < 5.0:
+        return
+    var lateral_speed := absf(bike.linear_velocity.dot(bike.global_transform.basis.x))
+    # Mark only hard braking or a visible rear-wheel slide, not normal cruising.
+    if brake < 0.32 and lateral_speed < 2.45:
+        return
+    if tire_mark_timer > 0.0:
+        return
+
+    var normal := rear_ray.get_collision_normal().normalized()
+    var side := bike.global_transform.basis.x
+    side = (side - normal * side.dot(normal)).normalized()
+    if side.length_squared() < 0.5:
+        return
+    var contact := rear_ray.get_collision_point() + normal * 0.014
+    tire_mark_points.append(contact)
+    tire_mark_sides.append(side * 0.105)
+    while tire_mark_points.size() > 110:
+        tire_mark_points.pop_front()
+        tire_mark_sides.pop_front()
+    tire_mark_timer = 0.105
+    _rebuild_tire_mark_mesh()
+
+
+func _rebuild_tire_mark_mesh() -> void:
+    if tire_mark_points.size() < 2 or not is_instance_valid(tire_mark_mesh):
+        return
+    var surface := SurfaceTool.new()
+    surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+    for i in range(tire_mark_points.size() - 1):
+        var p0 := tire_mark_points[i]
+        var p1 := tire_mark_points[i + 1]
+        var s0 := tire_mark_sides[i]
+        var s1 := tire_mark_sides[i + 1]
+        var a := p0 - s0
+        var b := p0 + s0
+        var c := p1 - s1
+        var d := p1 + s1
+        surface.set_uv(Vector2(0.0, float(i) / 8.0)); surface.add_vertex(a)
+        surface.set_uv(Vector2(1.0, float(i) / 8.0)); surface.add_vertex(b)
+        surface.set_uv(Vector2(0.0, float(i + 1) / 8.0)); surface.add_vertex(c)
+        surface.set_uv(Vector2(1.0, float(i) / 8.0)); surface.add_vertex(b)
+        surface.set_uv(Vector2(1.0, float(i + 1) / 8.0)); surface.add_vertex(d)
+        surface.set_uv(Vector2(0.0, float(i + 1) / 8.0)); surface.add_vertex(c)
+    surface.generate_normals()
+    tire_mark_mesh.mesh = surface.commit()
 
 
 func _build_hud() -> void:
