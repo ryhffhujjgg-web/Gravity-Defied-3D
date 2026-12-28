@@ -127,8 +127,19 @@ func _physics_process(delta: float) -> void:
         var lateral_speed := bike.linear_velocity.dot(body_right)
         bike.apply_central_force(-body_right * lateral_speed * 185.0)
     else:
-        bike.apply_torque(bike.global_transform.basis.x * (-lean * 260.0))
-        bike.apply_torque(forward * (-steer * 130.0))
+        # In the air, rider inputs control pitch and roll independently.
+        # Keep the torque modest so momentum remains meaningful and jumps
+        # cannot be turned into instant mid-air flips.
+        var air_right := bike.global_transform.basis.x.normalized()
+        var air_forward := forward.normalized()
+        bike.apply_torque(air_right * (-lean * 320.0))
+        bike.apply_torque(air_forward * (-steer * 190.0))
+
+        # Dampen only pitch/roll spin while airborne. Yaw is left free so
+        # steering and the bike's existing momentum are not artificially locked.
+        var pitch_spin := bike.angular_velocity.dot(air_right)
+        var roll_spin := bike.angular_velocity.dot(air_forward)
+        bike.apply_torque(-air_right * pitch_spin * 52.0 - air_forward * roll_spin * 44.0)
 
     if absf(lean) > 0.01:
         bike.apply_torque(bike.global_transform.basis.x * lean * 115.0)
