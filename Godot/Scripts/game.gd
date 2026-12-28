@@ -90,8 +90,6 @@ func _physics_process(delta: float) -> void:
 
     if throttle > 0.0 and forward_speed < max_speed:
         bike.apply_central_force(forward * throttle * engine_force)
-    if brake > 0.0 and absf(forward_speed) > 0.12:
-        bike.apply_central_force(-forward * signf(forward_speed) * brake * brake_force)
     bike.apply_central_force(-bike.linear_velocity * 19.0)
 
     # Front and rear axles use separate rates to reflect their different
@@ -119,8 +117,12 @@ func _physics_process(delta: float) -> void:
     # while the dynamic axle estimate governs normal tire grip in steady riding.
     front_contact_load = minf(total_weight * 1.65, maxf(front_contact_load, front_spring_force * 0.22))
     rear_contact_load = minf(total_weight * 1.65, maxf(rear_contact_load, rear_spring_force * 0.22))
-    _apply_tire_grip(front_ray, front_contact_load, 0.92)
-    _apply_tire_grip(rear_ray, rear_contact_load, 1.08)
+    _apply_tire_grip(front_ray, front_contact_load, 0.92, brake, 0.62)
+    _apply_tire_grip(rear_ray, rear_contact_load, 1.08, brake, 0.38)
+    # Retain predictable braking while airborne, when neither tire can
+    # transmit force through the ground contact patch.
+    if brake > 0.0 and not front_grounded and not rear_grounded and absf(forward_speed) > 0.12:
+        bike.apply_central_force(-forward * signf(forward_speed) * brake * brake_force)
     _rider_pitch_feedback = lerpf(_rider_pitch_feedback, clampf(-longitudinal_acceleration * 0.0028, -0.105, 0.105), 1.0 - exp(-5.5 * delta))
     if grounded and not _was_grounded:
         _landing_reaction = clampf(bike.linear_velocity.length() * 0.006, 0.0, 0.12)
@@ -240,7 +242,7 @@ func _apply_suspension(ray: RayCast3D, spring_scale: float, damping_scale: float
     return spring_force
 
 
-func _apply_tire_grip(ray: RayCast3D, normal_load: float, grip_scale: float) -> void:
+func _apply_tire_grip(ray: RayCast3D, normal_load: float, grip_scale: float, brake: float, brake_bias: float) -> void:
     if normal_load <= 0.0 or not is_instance_valid(ray) or not ray.is_colliding():
         return
 
@@ -249,22 +251,31 @@ func _apply_tire_grip(ray: RayCast3D, normal_load: float, grip_scale: float) -> 
     var local_point := bike.to_local(hit_point)
     var point_velocity: Vector3 = bike.get_velocity_at_local_position(local_point)
 
-    # Resolve lateral slip along the contact plane, not world horizontal.
+    # Resolve both tire axes onto the actual contact plane.
     var lateral_axis := bike.global_transform.basis.x
     lateral_axis = (lateral_axis - hit_normal * lateral_axis.dot(hit_normal)).normalized()
-    if lateral_axis.length_squared() < 0.5:
+    var longitudinal_axis := -bike.global_transform.basis.z
+    longitudinal_axis = (longitudinal_axis - hit_normal * longitudinal_axis.dot(hit_normal)).normalized()
+    if lateral_axis.length_squared() < 0.5 or longitudinal_axis.length_squared() < 0.5:
         return
 
     var lateral_speed := point_velocity.dot(lateral_axis)
-    if absf(lateral_speed) < 0.025:
-        return
+    var longitudinal_speed := point_velocity.dot(longitudinal_axis)
+    var lateral_force := -lateral_axis * lateral_speed * bike.mass * 2.4 * grip_scale
 
-    # Tire force grows with slip speed but is capped by the available normal
-    # load, so a lightly loaded wheel cannot apply unrealistic cornering force.
-    var response_force := -lateral_axis * lateral_speed * bike.mass * 2.4 * grip_scale
+    # Braking is transmitted at the tire contact patches and divided between
+    # axles. The same friction budget limits combined cornering and braking.
+    var brake_force_request := brake * brake_force * brake_bias
+    var longitudinal_force := Vector3.ZERO
+    if absf(longitudinal_speed) > 0.12 and brake_force_request > 0.0:
+        longitudinal_force = -longitudinal_axis * signf(longitudinal_speed) * brake_force_request
+
+    var requested_force := lateral_force + longitudinal_force
+    if requested_force.length_squared() < 0.000625:
+        return
     var friction_limit := normal_load * 1.12 * grip_scale
-    var grip_force := response_force.limit_length(friction_limit)
-    bike.apply_force(grip_force, hit_point - bike.global_position)
+    var contact_force := requested_force.limit_length(friction_limit)
+    bike.apply_force(contact_force, hit_point - bike.global_position)
 
 func _path_point(t: float) -> Vector3:
     var x := sin(t * PI * 2.15) * 5.8 + sin(t * PI * 6.4) * 1.35 + sin(t * PI * 11.0) * 0.45
