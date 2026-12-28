@@ -117,8 +117,11 @@ func _physics_process(delta: float) -> void:
     # while the dynamic axle estimate governs normal tire grip in steady riding.
     front_contact_load = minf(total_weight * 1.65, maxf(front_contact_load, front_spring_force * 0.22))
     rear_contact_load = minf(total_weight * 1.65, maxf(rear_contact_load, rear_spring_force * 0.22))
-    _apply_tire_grip(front_ray, front_contact_load, 0.92, brake, 0.62)
-    _apply_tire_grip(rear_ray, rear_contact_load, 1.08, brake, 0.38)
+    # Steering angle decreases with speed to keep high-speed corrections
+    # stable while preserving useful low-speed manoeuvrability.
+    var steering_angle := steer * lerpf(0.34, 0.17, clampf(absf(forward_speed) / max_speed, 0.0, 1.0))
+    _apply_tire_grip(front_ray, front_contact_load, 0.92, brake, 0.62, steering_angle)
+    _apply_tire_grip(rear_ray, rear_contact_load, 1.08, brake, 0.38, 0.0)
     # Retain predictable braking while airborne, when neither tire can
     # transmit force through the ground contact patch.
     if brake > 0.0 and not front_grounded and not rear_grounded and absf(forward_speed) > 0.12:
@@ -144,9 +147,11 @@ func _physics_process(delta: float) -> void:
         var correction_axis := body_up.cross(ground_normal)
         var tilt_spin := bike.angular_velocity - ground_normal * bike.angular_velocity.dot(ground_normal)
         bike.apply_torque(correction_axis * 920.0 - tilt_spin * 138.0)
-        bike.apply_torque(Vector3.UP * steer * clampf(absf(forward_speed) * 3.0, 0.0, 145.0))
+        # The front contact patch now generates steering yaw through its
+        # offset from the centre of mass. Keep only mild lateral damping to
+        # prevent residual drift without fighting the tire model.
         var lateral_speed := bike.linear_velocity.dot(body_right)
-        bike.apply_central_force(-body_right * lateral_speed * 185.0)
+        bike.apply_central_force(-body_right * lateral_speed * 22.0)
     else:
         # In the air, rider inputs control pitch and roll independently.
         # Keep the torque modest so momentum remains meaningful and jumps
@@ -242,7 +247,7 @@ func _apply_suspension(ray: RayCast3D, spring_scale: float, damping_scale: float
     return spring_force
 
 
-func _apply_tire_grip(ray: RayCast3D, normal_load: float, grip_scale: float, brake: float, brake_bias: float) -> void:
+func _apply_tire_grip(ray: RayCast3D, normal_load: float, grip_scale: float, brake: float, brake_bias: float, steering_angle: float) -> void:
     if normal_load <= 0.0 or not is_instance_valid(ray) or not ray.is_colliding():
         return
 
@@ -253,6 +258,8 @@ func _apply_tire_grip(ray: RayCast3D, normal_load: float, grip_scale: float, bra
 
     # Resolve both tire axes onto the actual contact plane.
     var lateral_axis := bike.global_transform.basis.x
+    if absf(steering_angle) > 0.0001:
+        lateral_axis = lateral_axis.rotated(hit_normal, steering_angle)
     lateral_axis = (lateral_axis - hit_normal * lateral_axis.dot(hit_normal)).normalized()
     var longitudinal_axis := -bike.global_transform.basis.z
     longitudinal_axis = (longitudinal_axis - hit_normal * longitudinal_axis.dot(hit_normal)).normalized()
