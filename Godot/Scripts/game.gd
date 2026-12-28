@@ -318,13 +318,15 @@ func _build_track() -> void:
         var ca := _path_point(ta)
         var cb := _path_point(tb)
         var tangent := (cb - ca).normalized()
-        var midpoint := (ca + cb) * 0.5 + Vector3.UP * 0.015
+        var midpoint := (ca + cb) * 0.5 + Vector3.UP * 0.025
         var collider := CollisionShape3D.new()
         var box := BoxShape3D.new()
-        box.size = Vector3(total_width, 0.24, ca.distance_to(cb) + 0.12)
+        box.size = Vector3(total_width, 0.30, ca.distance_to(cb) + 0.16)
         collider.shape = box
-        collider.position = midpoint
-        collider.rotation.y = atan2(-tangent.x, -tangent.z)
+        # Align the collider's full 3D basis to the road segment, including
+        # uphill/downhill pitch. Yaw-only boxes leave gaps on steep sections.
+        var road_basis := Basis.looking_at(tangent, Vector3.UP)
+        collider.transform = Transform3D(road_basis, midpoint)
         road_body.add_child(collider)
 
     _add_road_edge_markers()
@@ -517,9 +519,7 @@ func _build_bike() -> void:
     var red_mat := _material(Color(0.72, 0.035, 0.022), 0.27, 0.24)
     var black_mat := _material(Color(0.025, 0.03, 0.035), 0.72, 0.0)
     var rubber_mat := _material(Color(0.018, 0.022, 0.024), 0.92, 0.0)
-    var rider_mat := _material(Color(0.07, 0.095, 0.12), 0.72, 0.0)
-    var accent_mat := _material(Color(0.86, 0.27, 0.035), 0.32, 0.12)
-
+        
     var chassis_shape := CollisionShape3D.new()
     var chassis_box := BoxShape3D.new()
     chassis_box.size = Vector3(0.56, 0.44, 1.32)

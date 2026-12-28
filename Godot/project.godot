@@ -2,6 +2,7 @@ config_version=5
 
 [application]
 config/name="Gravity Defied 3D"
+config/icon="res://icon.svg"
 run/main_scene="res://Scenes/Main.tscn"
 config/features=PackedStringArray("4.4", "Mobile")
 

@@ -16,17 +16,6 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Download CC0 motocross motorcycle model
-        run: |
-          set -euo pipefail
-          mkdir -p Godot/Assets
-          if curl -fL --retry 3 --connect-timeout 20 -o Godot/Assets/dirt_motorcycle.glb "https://www.innerscene.com/api/library/dirt-motorcycle-0a9c8589/download"; then
-            test -s Godot/Assets/dirt_motorcycle.glb
-            echo "Downloaded CC0 motocross motorcycle model."
-          else
-            rm -f Godot/Assets/dirt_motorcycle.glb
-            echo "Model download unavailable; procedural bike fallback will be used."
-          fi
       - name: Download CC0 PBR surface textures
         run: |
           set -euo pipefail
