@@ -105,7 +105,7 @@ func _apply_suspension(ray: RayCast3D) -> void:
     var hit_point := ray.get_collision_point()
     var hit_normal := ray.get_collision_normal().normalized()
     var distance := ray.global_position.distance_to(hit_point)
-    var compression := clampf(0.48 + WHEEL_RADIUS - distance, 0.0, 0.48)
+    var compression := clampf(0.62 + WHEEL_RADIUS - distance, 0.0, 0.62)
     if compression <= 0.0:
         return
     var local_point := bike.to_local(hit_point)
@@ -310,9 +310,22 @@ func _build_track() -> void:
     road_visual.material_override = road_material
     road_visual.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
     road_body.add_child(road_visual)
-    var road_collision := CollisionShape3D.new()
-    road_collision.shape = road_mesh.create_trimesh_shape()
-    road_body.add_child(road_collision)
+    # Use short overlapping box colliders along the road centreline.
+    # This avoids one-sided/open trimesh edge cases on mobile physics.
+    for i in range(TRACK_SEGMENTS):
+        var ta := lerpf(t_start, t_end, float(i) / float(TRACK_SEGMENTS))
+        var tb := lerpf(t_start, t_end, float(i + 1) / float(TRACK_SEGMENTS))
+        var ca := _path_point(ta)
+        var cb := _path_point(tb)
+        var tangent := (cb - ca).normalized()
+        var midpoint := (ca + cb) * 0.5 + Vector3.UP * 0.015
+        var collider := CollisionShape3D.new()
+        var box := BoxShape3D.new()
+        box.size = Vector3(total_width, 0.24, ca.distance_to(cb) + 0.12)
+        collider.shape = box
+        collider.position = midpoint
+        collider.rotation.y = atan2(-tangent.x, -tangent.z)
+        road_body.add_child(collider)
 
     _add_road_edge_markers()
 
@@ -438,35 +451,6 @@ func _add_multimesh(mesh: Mesh, transforms: Array[Transform3D], material: Materi
     instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
     add_child(instance)
 
-func _build_bike() -> void:
-    _build_bike_procedural()
-    var model_path := "res://Assets/dirt_motorcycle.glb"
-    if not ResourceLoader.exists(model_path):
-        return
-    var packed := load(model_path) as PackedScene
-    if packed == null:
-        push_warning("CC0 motorcycle GLB could not be loaded. Keeping procedural bike.")
-        return
-    var model_root := packed.instantiate() as Node3D
-    if model_root == null:
-        push_warning("CC0 motorcycle scene has no Node3D root. Keeping procedural bike.")
-        return
-
-    # glTF uses +Z as forward; the driving rig uses -Z.
-    model_root.name = "CC0DetailedMotocrossBike"
-    model_root.rotation.y = PI
-    model_root.scale = Vector3.ONE * 0.62
-    model_root.position = Vector3.ZERO
-
-    for child in bike.get_children():
-        if child.name == "RiderVisual" or child is CollisionShape3D or child is RayCast3D:
-            continue
-        if child is Node3D:
-            child.visible = false
-    front_wheel = null
-    rear_wheel = null
-    bike.add_child(model_root)
-
 func _build_rider() -> void:
     var rider_root := Node3D.new()
     rider_root.name = "RiderVisual"
@@ -512,13 +496,13 @@ func _build_rider() -> void:
     _add_box(rider_root, "LeftBoot", Vector3(-0.19, -0.22, 0.31), Vector3(0.17, 0.19, 0.31), gloves)
     _add_box(rider_root, "RightBoot", Vector3(0.19, -0.22, 0.31), Vector3(0.17, 0.19, 0.31), gloves)
 
-func _build_bike_procedural() -> void:
+func _build_bike() -> void:
     bike = RigidBody3D.new()
     bike.name = "EnduroMotorcycle"
     bike.mass = 168.0
     var start_t := -0.018
     var start := _path_point(start_t)
-    bike.position = start + Vector3(0.0, 0.88, 0.0)
+    bike.position = start + Vector3(0.0, 1.02, 0.0)
     bike.linear_damp = 0.045
     bike.angular_damp = 1.35
     bike.continuous_cd = true
@@ -538,9 +522,9 @@ func _build_bike_procedural() -> void:
 
     var chassis_shape := CollisionShape3D.new()
     var chassis_box := BoxShape3D.new()
-    chassis_box.size = Vector3(0.47, 0.38, 1.28)
+    chassis_box.size = Vector3(0.56, 0.44, 1.32)
     chassis_shape.shape = chassis_box
-    chassis_shape.position = Vector3(0.0, 0.10, 0.02)
+    chassis_shape.position = Vector3(0.0, 0.02, 0.02)
     bike.add_child(chassis_shape)
 
     _add_box(bike, "EngineCore", Vector3(0.0, -0.13, 0.02), Vector3(0.42, 0.48, 0.48), dark_metal)
@@ -594,7 +578,7 @@ func _make_suspension_ray(node_name: String, offset: Vector3) -> RayCast3D:
     var ray := RayCast3D.new()
     ray.name = node_name
     ray.position = offset
-    ray.target_position = Vector3(0.0, -1.15, 0.0)
+    ray.target_position = Vector3(0.0, -1.55, 0.0)
     ray.exclude_parent = true
     ray.add_exception(bike)
     ray.enabled = true
