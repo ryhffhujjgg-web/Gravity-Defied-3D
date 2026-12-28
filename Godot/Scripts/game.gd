@@ -25,6 +25,9 @@ var rear_ray: RayCast3D
 var front_wheel: Node3D
 var rear_wheel: Node3D
 var rider_visual: Node3D
+var rider_limb_visuals: Array[MeshInstance3D] = []
+var rider_gloves: Array[MeshInstance3D] = []
+var rider_boots: Array[MeshInstance3D] = []
 var front_fork_visuals: Array[MeshInstance3D] = []
 var rear_swingarm_visuals: Array[MeshInstance3D] = []
 var rear_shock_visual: MeshInstance3D
@@ -123,10 +126,7 @@ func _physics_process(delta: float) -> void:
     _update_suspension_visuals()
     if is_instance_valid(front_wheel):
         front_wheel.rotation.y = lerpf(front_wheel.rotation.y, steer * 0.30, 1.0 - exp(-10.0 * delta))
-    if is_instance_valid(rider_visual):
-        var speed_lean := clampf(forward_speed / max_speed, 0.0, 1.0) * 0.10
-        rider_visual.rotation.x = lerpf(rider_visual.rotation.x, -lean * 0.13 - speed_lean, 1.0 - exp(-5.0 * delta))
-        rider_visual.rotation.z = lerpf(rider_visual.rotation.z, -steer * 0.10, 1.0 - exp(-6.0 * delta))
+    _update_rider_pose(lean, steer, forward_speed, delta)
     _update_camera(delta)
 
     _distance_travelled += bike.global_position.distance_to(_last_bike_position)
@@ -513,54 +513,102 @@ func _build_rider() -> void:
     rider_visual = Node3D.new()
     rider_visual.name = "RiderVisual"
     bike.add_child(rider_visual)
-    var rider_root := rider_visual
+
+    var jacket := _material(Color(0.055, 0.075, 0.095), 0.72, 0.0)
+    var gloves := _material(Color(0.018, 0.022, 0.027), 0.72, 0.0)
+    var armor := _material(Color(0.82, 0.075, 0.025), 0.38, 0.12)
+    var boot_mat := _material(Color(0.035, 0.045, 0.052), 0.52, 0.18)
+    var dark_mat := _material(Color(0.10, 0.115, 0.12), 0.46, 0.58)
 
     var torso := CapsuleMesh.new()
     torso.radius = 0.22
     torso.height = 0.72
-    torso.radial_segments = 12
-    torso.rings = 6
+    torso.radial_segments = 14
+    torso.rings = 7
     var torso_instance := MeshInstance3D.new()
     torso_instance.name = "RiderJacket"
     torso_instance.mesh = torso
     torso_instance.position = Vector3(0.0, 0.72, 0.06)
     torso_instance.rotation.x = -0.28
     torso_instance.scale = Vector3(1.0, 1.0, 0.88)
-    torso_instance.material_override = _material(Color(0.07, 0.095, 0.12), 0.72, 0.0)
-    rider_root.add_child(torso_instance)
+    torso_instance.material_override = jacket
+    rider_visual.add_child(torso_instance)
 
     var helmet := SphereMesh.new()
     helmet.radius = 0.235
     helmet.height = 0.46
-    helmet.radial_segments = 18
-    helmet.rings = 10
+    helmet.radial_segments = 20
+    helmet.rings = 12
     var helmet_instance := MeshInstance3D.new()
     helmet_instance.name = "RiderHelmet"
     helmet_instance.mesh = helmet
     helmet_instance.position = Vector3(0.0, 1.18, -0.18)
     helmet_instance.scale = Vector3(1.02, 1.0, 1.12)
-    helmet_instance.material_override = _material(Color(0.86, 0.27, 0.035), 0.32, 0.12)
-    rider_root.add_child(helmet_instance)
+    helmet_instance.material_override = _material(Color(0.86, 0.27, 0.035), 0.30, 0.14)
+    rider_visual.add_child(helmet_instance)
 
-    _add_box(rider_root, "HelmetVisor", Vector3(0.0, 1.17, -0.385), Vector3(0.31, 0.13, 0.055), _material(Color(0.025, 0.03, 0.035), 0.72, 0.0))
-    _add_box(rider_root, "RiderBackProtector", Vector3(0.0, 0.73, 0.26), Vector3(0.29, 0.42, 0.12), _material(Color(0.10, 0.115, 0.12), 0.46, 0.58))
-    var jacket := _material(Color(0.07, 0.095, 0.12), 0.72, 0.0)
-    var gloves := _material(Color(0.025, 0.03, 0.035), 0.72, 0.0)
-    var armor := _material(Color(0.82, 0.075, 0.025), 0.38, 0.12)
-    var boot_mat := _material(Color(0.035, 0.045, 0.052), 0.52, 0.18)
-    _add_box(rider_root, "LeftShoulderArmor", Vector3(-0.22, 0.88, 0.00), Vector3(0.16, 0.18, 0.22), armor)
-    _add_box(rider_root, "RightShoulderArmor", Vector3(0.22, 0.88, 0.00), Vector3(0.16, 0.18, 0.22), armor)
-    _add_box(rider_root, "ChestProtector", Vector3(0.0, 0.83, -0.145), Vector3(0.31, 0.28, 0.075), armor)
-    _add_box(rider_root, "LeftKneeGuard", Vector3(-0.20, 0.12, 0.18), Vector3(0.14, 0.20, 0.12), armor)
-    _add_box(rider_root, "RightKneeGuard", Vector3(0.20, 0.12, 0.18), Vector3(0.14, 0.20, 0.12), armor)
-    _add_tube(rider_root, Vector3(-0.17, 0.88, -0.02), Vector3(-0.29, 0.55, -0.62), 0.085, jacket)
-    _add_tube(rider_root, Vector3(0.17, 0.88, -0.02), Vector3(0.29, 0.55, -0.62), 0.085, jacket)
-    _add_sphere(rider_root, "LeftGlove", Vector3(-0.29, 0.54, -0.66), Vector3(0.11, 0.09, 0.13), gloves)
-    _add_sphere(rider_root, "RightGlove", Vector3(0.29, 0.54, -0.66), Vector3(0.11, 0.09, 0.13), gloves)
-    _add_tube(rider_root, Vector3(-0.14, 0.48, 0.22), Vector3(-0.19, -0.16, 0.43), 0.12, jacket)
-    _add_tube(rider_root, Vector3(0.14, 0.48, 0.22), Vector3(0.19, -0.16, 0.43), 0.12, jacket)
-    _add_box(rider_root, "LeftBoot", Vector3(-0.19, -0.22, 0.31), Vector3(0.17, 0.19, 0.31), boot_mat)
-    _add_box(rider_root, "RightBoot", Vector3(0.19, -0.22, 0.31), Vector3(0.17, 0.19, 0.31), boot_mat)
+    _add_box(rider_visual, "HelmetVisor", Vector3(0.0, 1.17, -0.385), Vector3(0.31, 0.13, 0.055), dark_mat)
+    _add_box(rider_visual, "BackProtector", Vector3(0.0, 0.73, 0.26), Vector3(0.29, 0.42, 0.12), dark_mat)
+    _add_box(rider_visual, "ChestProtector", Vector3(0.0, 0.83, -0.145), Vector3(0.34, 0.30, 0.08), armor)
+    _add_box(rider_visual, "LeftShoulderArmor", Vector3(-0.22, 0.88, 0.0), Vector3(0.17, 0.18, 0.22), armor)
+    _add_box(rider_visual, "RightShoulderArmor", Vector3(0.22, 0.88, 0.0), Vector3(0.17, 0.18, 0.22), armor)
+    _add_box(rider_visual, "LeftKneeGuard", Vector3(-0.25, 0.10, 0.20), Vector3(0.15, 0.20, 0.12), armor)
+    _add_box(rider_visual, "RightKneeGuard", Vector3(0.25, 0.10, 0.20), Vector3(0.15, 0.20, 0.12), armor)
+
+    # Six independently posed limb segments: upper/lower arms and thighs/shins.
+    rider_limb_visuals.clear()
+    rider_gloves.clear()
+    rider_boots.clear()
+    for i in range(6):
+        var material: Material = jacket if i < 4 else boot_mat
+        var radius := 0.075 if i < 4 else 0.105
+        rider_limb_visuals.append(_make_dynamic_tube(rider_visual, Vector3.ZERO, Vector3.UP * 0.1, radius, material))
+    for side in [-1.0, 1.0]:
+        var glove := _add_sphere(rider_visual, "RiderGlove", Vector3(side * 0.31, 0.48, -0.78), Vector3(0.11, 0.09, 0.13), gloves)
+        rider_gloves.append(glove)
+        var boot := _add_box(rider_visual, "RiderBoot", Vector3(side * 0.30, -0.22, 0.20), Vector3(0.17, 0.19, 0.31), boot_mat)
+        rider_boots.append(boot)
+    _update_rider_pose(0.0, 0.0, 0.0, 0.016)
+
+func _update_rider_pose(lean: float, steer: float, forward_speed: float, delta: float) -> void:
+    if not is_instance_valid(rider_visual) or rider_limb_visuals.size() != 6:
+        return
+    var speed_ratio := clampf(forward_speed / max_speed, 0.0, 1.0)
+    var crouch := speed_ratio * 0.10
+    var pitch_target := -lean * 0.12 - crouch
+    var roll_target := -steer * 0.075
+    rider_visual.rotation.x = lerp_angle(rider_visual.rotation.x, pitch_target, 1.0 - exp(-7.0 * delta))
+    rider_visual.rotation.z = lerp_angle(rider_visual.rotation.z, roll_target, 1.0 - exp(-8.0 * delta))
+
+    var arm_spread := steer * 0.035
+    var elbow_drop := 0.025 + crouch * 0.22
+    var left_shoulder := Vector3(-0.19, 0.88, -0.015)
+    var right_shoulder := Vector3(0.19, 0.88, -0.015)
+    var left_elbow := Vector3(-0.30 - arm_spread, 0.66 - elbow_drop, -0.29)
+    var right_elbow := Vector3(0.30 + arm_spread, 0.66 - elbow_drop, -0.29)
+    var left_wrist := Vector3(-0.32 - steer * 0.018, 0.49 - crouch * 0.12, -0.79)
+    var right_wrist := Vector3(0.32 - steer * 0.018, 0.49 - crouch * 0.12, -0.79)
+    var hip_z := 0.20 + crouch * 0.12
+    var left_hip := Vector3(-0.14, 0.43, hip_z)
+    var right_hip := Vector3(0.14, 0.43, hip_z)
+    var knee_spread := 0.26 + absf(steer) * 0.025
+    var left_knee := Vector3(-knee_spread, 0.10, 0.24 + crouch * 0.10)
+    var right_knee := Vector3(knee_spread, 0.10, 0.24 + crouch * 0.10)
+    var left_ankle := Vector3(-0.30, -0.22, 0.20)
+    var right_ankle := Vector3(0.30, -0.22, 0.20)
+
+    _set_dynamic_tube(rider_limb_visuals[0], left_shoulder, left_elbow)
+    _set_dynamic_tube(rider_limb_visuals[1], left_elbow, left_wrist)
+    _set_dynamic_tube(rider_limb_visuals[2], right_shoulder, right_elbow)
+    _set_dynamic_tube(rider_limb_visuals[3], right_elbow, right_wrist)
+    _set_dynamic_tube(rider_limb_visuals[4], left_hip, left_knee)
+    _set_dynamic_tube(rider_limb_visuals[5], right_hip, right_knee)
+    if rider_gloves.size() == 2:
+        rider_gloves[0].position = left_wrist
+        rider_gloves[1].position = right_wrist
+    if rider_boots.size() == 2:
+        rider_boots[0].position = left_ankle
+        rider_boots[1].position = right_ankle
 
 func _build_bike() -> void:
     bike = RigidBody3D.new()
