@@ -32,6 +32,7 @@ var rock_material: Material
 var _camera_velocity := Vector3.ZERO
 var _distance_travelled := 0.0
 var _last_bike_position := Vector3.ZERO
+var _recovery_cooldown: float = 0.0
 
 func _ready() -> void:
     Engine.max_fps = 60
@@ -72,18 +73,41 @@ func _physics_process(delta: float) -> void:
     _apply_suspension(front_ray)
     _apply_suspension(rear_ray)
 
-    var grounded := front_ray.is_colliding() or rear_ray.is_colliding()
+    var front_grounded := front_ray.is_colliding()
+    var rear_grounded := rear_ray.is_colliding()
+    var grounded := front_grounded or rear_grounded
     if grounded:
-        var body_right := bike.global_transform.basis.x
-        var roll_error := body_right.dot(Vector3.UP)
-        bike.apply_torque(forward * (-roll_error * 1650.0 - bike.angular_velocity.dot(forward) * 115.0))
+        var ground_normal := Vector3.ZERO
+        var normal_count := 0
+        if front_grounded:
+            ground_normal += front_ray.get_collision_normal().normalized()
+            normal_count += 1
+        if rear_grounded:
+            ground_normal += rear_ray.get_collision_normal().normalized()
+            normal_count += 1
+        ground_normal = (ground_normal / float(maxi(normal_count, 1))).normalized()
+        var body_up := bike.global_transform.basis.y.normalized()
+        var body_right := bike.global_transform.basis.x.normalized()
+        var body_forward := -bike.global_transform.basis.z.normalized()
+        var correction_axis := body_up.cross(ground_normal)
+        var tilt_spin := bike.angular_velocity - ground_normal * bike.angular_velocity.dot(ground_normal)
+        bike.apply_torque(correction_axis * 920.0 - tilt_spin * 138.0)
         bike.apply_torque(Vector3.UP * steer * clampf(absf(forward_speed) * 3.0, 0.0, 145.0))
+        var lateral_speed := bike.linear_velocity.dot(body_right)
+        bike.apply_central_force(-body_right * lateral_speed * 185.0)
     else:
         bike.apply_torque(bike.global_transform.basis.x * (-lean * 260.0))
         bike.apply_torque(forward * (-steer * 130.0))
 
     if absf(lean) > 0.01:
         bike.apply_torque(bike.global_transform.basis.x * lean * 115.0)
+
+    _recovery_cooldown = maxf(0.0, _recovery_cooldown - delta)
+    var progress_t := clampf(-bike.global_position.z / track_length, -0.035, 1.06)
+    var road_point := _path_point(progress_t)
+    if _recovery_cooldown <= 0.0 and (bike.global_position.y < road_point.y - 3.0 or absf(bike.global_position.x - road_point.x) > ROAD_WIDTH * 1.25 + ROAD_SHOULDER):
+        _reset_bike()
+        _recovery_cooldown = 1.0
 
     _update_wheel(front_ray, front_wheel, delta)
     _update_wheel(rear_ray, rear_wheel, delta)
@@ -95,6 +119,22 @@ func _physics_process(delta: float) -> void:
         speed_label.text = "%03d  KM/H" % int(speed * 3.6)
     if is_instance_valid(distance_label):
         distance_label.text = "%04d M" % int(_distance_travelled)
+
+func _reset_bike() -> void:
+    if not is_instance_valid(bike):
+        return
+    var progress_t := clampf(-bike.global_position.z / track_length, -0.018, 1.02)
+    var road_point := _path_point(progress_t)
+    var tangent := _path_tangent(progress_t)
+    bike.linear_velocity = Vector3.ZERO
+    bike.angular_velocity = Vector3.ZERO
+    bike.global_position = road_point + Vector3.UP * 1.08
+    bike.look_at(bike.global_position + tangent, Vector3.UP)
+    if is_instance_valid(front_wheel):
+        front_wheel.position = Vector3(0.0, -0.40, -WHEELBASE * 0.5)
+    if is_instance_valid(rear_wheel):
+        rear_wheel.position = Vector3(0.0, -0.40, WHEELBASE * 0.5)
+    _last_bike_position = bike.global_position
 
 func _apply_suspension(ray: RayCast3D) -> void:
     if not is_instance_valid(ray):
@@ -811,6 +851,29 @@ func _build_touch_controls() -> void:
     _add_touch_button(layer, "GAS", "throttle", Vector2(-126.0, -126.0), Vector2(104.0, 92.0), Color(0.055, 0.36, 0.18, 0.92), true)
     _add_touch_button(layer, "LEAN", "lean_back", Vector2(-126.0, -232.0), Vector2(104.0, 72.0), Color(0.075, 0.15, 0.22, 0.88), false)
     _add_touch_button(layer, "PITCH", "lean_forward", Vector2(-126.0, -316.0), Vector2(104.0, 72.0), Color(0.075, 0.15, 0.22, 0.88), false)
+    var reset := Button.new()
+    reset.name = "Touch_ResetBike"
+    reset.text = "RESET"
+    reset.focus_mode = Control.FOCUS_NONE
+    reset.custom_minimum_size = Vector2(104.0, 54.0)
+    reset.size = reset.custom_minimum_size
+    reset.anchor_left = 1.0
+    reset.anchor_right = 1.0
+    reset.anchor_top = 1.0
+    reset.anchor_bottom = 1.0
+    reset.position = Vector2(-126.0, -382.0)
+    reset.add_theme_font_size_override("font_size", 15)
+    var reset_style := StyleBoxFlat.new()
+    reset_style.bg_color = Color(0.16, 0.20, 0.23, 0.92)
+    reset_style.corner_radius_top_left = 12
+    reset_style.corner_radius_top_right = 12
+    reset_style.corner_radius_bottom_left = 12
+    reset_style.corner_radius_bottom_right = 12
+    reset.add_theme_stylebox_override("normal", reset_style)
+    reset.add_theme_stylebox_override("hover", reset_style)
+    reset.add_theme_stylebox_override("pressed", reset_style)
+    reset.pressed.connect(_reset_bike)
+    layer.add_child(reset)
 
 func _add_touch_button(parent: CanvasLayer, caption: String, action: String, offset: Vector2, size: Vector2, color: Color, right_side: bool) -> void:
     var button := Button.new()
