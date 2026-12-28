@@ -439,6 +439,80 @@ func _add_multimesh(mesh: Mesh, transforms: Array[Transform3D], material: Materi
     add_child(instance)
 
 func _build_bike() -> void:
+    _build_bike_procedural()
+    var model_path := "res://Assets/dirt_motorcycle.glb"
+    if not ResourceLoader.exists(model_path):
+        return
+    var packed := load(model_path) as PackedScene
+    if packed == null:
+        push_warning("CC0 motorcycle GLB could not be loaded. Keeping procedural bike.")
+        return
+    var model_root := packed.instantiate() as Node3D
+    if model_root == null:
+        push_warning("CC0 motorcycle scene has no Node3D root. Keeping procedural bike.")
+        return
+
+    # glTF uses +Z as forward; the driving rig uses -Z.
+    model_root.name = "CC0DetailedMotocrossBike"
+    model_root.rotation.y = PI
+    model_root.scale = Vector3.ONE * 0.62
+    model_root.position = Vector3.ZERO
+
+    for child in bike.get_children():
+        if child.name == "RiderVisual" or child is CollisionShape3D or child is RayCast3D:
+            continue
+        if child is Node3D:
+            child.visible = false
+    front_wheel = null
+    rear_wheel = null
+    bike.add_child(model_root)
+
+func _build_rider() -> void:
+    var rider_root := Node3D.new()
+    rider_root.name = "RiderVisual"
+    bike.add_child(rider_root)
+
+    var torso := CapsuleMesh.new()
+    torso.radius = 0.22
+    torso.height = 0.72
+    torso.radial_segments = 12
+    torso.rings = 6
+    var torso_instance := MeshInstance3D.new()
+    torso_instance.name = "RiderJacket"
+    torso_instance.mesh = torso
+    torso_instance.position = Vector3(0.0, 0.72, 0.06)
+    torso_instance.rotation.x = -0.28
+    torso_instance.scale = Vector3(1.0, 1.0, 0.88)
+    torso_instance.material_override = _material(Color(0.07, 0.095, 0.12), 0.72, 0.0)
+    rider_root.add_child(torso_instance)
+
+    var helmet := SphereMesh.new()
+    helmet.radius = 0.235
+    helmet.height = 0.46
+    helmet.radial_segments = 18
+    helmet.rings = 10
+    var helmet_instance := MeshInstance3D.new()
+    helmet_instance.name = "RiderHelmet"
+    helmet_instance.mesh = helmet
+    helmet_instance.position = Vector3(0.0, 1.18, -0.18)
+    helmet_instance.scale = Vector3(1.02, 1.0, 1.12)
+    helmet_instance.material_override = _material(Color(0.86, 0.27, 0.035), 0.32, 0.12)
+    rider_root.add_child(helmet_instance)
+
+    _add_box(rider_root, "HelmetVisor", Vector3(0.0, 1.17, -0.385), Vector3(0.31, 0.13, 0.055), _material(Color(0.025, 0.03, 0.035), 0.72, 0.0))
+    _add_box(rider_root, "RiderBackProtector", Vector3(0.0, 0.73, 0.26), Vector3(0.29, 0.42, 0.12), _material(Color(0.10, 0.115, 0.12), 0.46, 0.58))
+    var jacket := _material(Color(0.07, 0.095, 0.12), 0.72, 0.0)
+    var gloves := _material(Color(0.025, 0.03, 0.035), 0.72, 0.0)
+    _add_tube(rider_root, Vector3(-0.17, 0.88, -0.02), Vector3(-0.29, 0.55, -0.62), 0.085, jacket)
+    _add_tube(rider_root, Vector3(0.17, 0.88, -0.02), Vector3(0.29, 0.55, -0.62), 0.085, jacket)
+    _add_sphere(rider_root, "LeftGlove", Vector3(-0.29, 0.54, -0.66), Vector3(0.11, 0.09, 0.13), gloves)
+    _add_sphere(rider_root, "RightGlove", Vector3(0.29, 0.54, -0.66), Vector3(0.11, 0.09, 0.13), gloves)
+    _add_tube(rider_root, Vector3(-0.14, 0.48, 0.22), Vector3(-0.19, -0.16, 0.43), 0.12, jacket)
+    _add_tube(rider_root, Vector3(0.14, 0.48, 0.22), Vector3(0.19, -0.16, 0.43), 0.12, jacket)
+    _add_box(rider_root, "LeftBoot", Vector3(-0.19, -0.22, 0.31), Vector3(0.17, 0.19, 0.31), gloves)
+    _add_box(rider_root, "RightBoot", Vector3(0.19, -0.22, 0.31), Vector3(0.17, 0.19, 0.31), gloves)
+
+func _build_bike_procedural() -> void:
     bike = RigidBody3D.new()
     bike.name = "EnduroMotorcycle"
     bike.mass = 168.0
@@ -504,44 +578,7 @@ func _build_bike() -> void:
     front_ray = _make_suspension_ray("FrontSuspension", Vector3(0.0, -0.16, -WHEELBASE * 0.5))
     rear_ray = _make_suspension_ray("RearSuspension", Vector3(0.0, -0.16, WHEELBASE * 0.5))
 
-    # Rider silhouette: articulated helmet, torso, arms, legs, gloves and boots.
-    var torso := CapsuleMesh.new()
-    torso.radius = 0.22
-    torso.height = 0.72
-    torso.radial_segments = 12
-    torso.rings = 6
-    var torso_instance := MeshInstance3D.new()
-    torso_instance.name = "RiderJacket"
-    torso_instance.mesh = torso
-    torso_instance.position = Vector3(0.0, 0.72, 0.06)
-    torso_instance.rotation.x = -0.28
-    torso_instance.scale = Vector3(1.0, 1.0, 0.88)
-    torso_instance.material_override = rider_mat
-    bike.add_child(torso_instance)
-
-    var helmet := SphereMesh.new()
-    helmet.radius = 0.235
-    helmet.height = 0.46
-    helmet.radial_segments = 18
-    helmet.rings = 10
-    var helmet_instance := MeshInstance3D.new()
-    helmet_instance.name = "RiderHelmet"
-    helmet_instance.mesh = helmet
-    helmet_instance.position = Vector3(0.0, 1.18, -0.18)
-    helmet_instance.scale = Vector3(1.02, 1.0, 1.12)
-    helmet_instance.material_override = accent_mat
-    bike.add_child(helmet_instance)
-    _add_box(bike, "HelmetVisor", Vector3(0.0, 1.17, -0.385), Vector3(0.31, 0.13, 0.055), black_mat)
-    _add_box(bike, "RiderBackProtector", Vector3(0.0, 0.73, 0.26), Vector3(0.29, 0.42, 0.12), dark_metal)
-
-    _add_tube(bike, Vector3(-0.17, 0.88, -0.02), Vector3(-0.29, 0.55, -0.62), 0.085, rider_mat)
-    _add_tube(bike, Vector3(0.17, 0.88, -0.02), Vector3(0.29, 0.55, -0.62), 0.085, rider_mat)
-    _add_sphere(bike, "LeftGlove", Vector3(-0.29, 0.54, -0.66), Vector3(0.11, 0.09, 0.13), black_mat)
-    _add_sphere(bike, "RightGlove", Vector3(0.29, 0.54, -0.66), Vector3(0.11, 0.09, 0.13), black_mat)
-    _add_tube(bike, Vector3(-0.14, 0.48, 0.22), Vector3(-0.19, -0.16, 0.43), 0.12, rider_mat)
-    _add_tube(bike, Vector3(0.14, 0.48, 0.22), Vector3(0.19, -0.16, 0.43), 0.12, rider_mat)
-    _add_box(bike, "LeftBoot", Vector3(-0.19, -0.22, 0.31), Vector3(0.17, 0.19, 0.31), black_mat)
-    _add_box(bike, "RightBoot", Vector3(0.19, -0.22, 0.31), Vector3(0.17, 0.19, 0.31), black_mat)
+    _build_rider()
 
     var headlight := OmniLight3D.new()
     headlight.name = "HeadlightGlow"
