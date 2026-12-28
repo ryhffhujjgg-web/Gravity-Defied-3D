@@ -24,6 +24,7 @@ var front_ray: RayCast3D
 var rear_ray: RayCast3D
 var front_wheel: Node3D
 var rear_wheel: Node3D
+var rider_visual: Node3D
 var held_actions: Dictionary = {}
 var touch_buttons: Array[Button] = []
 var road_material: Material
@@ -111,6 +112,12 @@ func _physics_process(delta: float) -> void:
 
     _update_wheel(front_ray, front_wheel, delta)
     _update_wheel(rear_ray, rear_wheel, delta)
+    if is_instance_valid(front_wheel):
+        front_wheel.rotation.y = lerpf(front_wheel.rotation.y, steer * 0.30, 1.0 - exp(-10.0 * delta))
+    if is_instance_valid(rider_visual):
+        var speed_lean := clampf(forward_speed / max_speed, 0.0, 1.0) * 0.10
+        rider_visual.rotation.x = lerpf(rider_visual.rotation.x, -lean * 0.13 - speed_lean, 1.0 - exp(-5.0 * delta))
+        rider_visual.rotation.z = lerpf(rider_visual.rotation.z, -steer * 0.10, 1.0 - exp(-6.0 * delta))
     _update_camera(delta)
 
     _distance_travelled += bike.global_position.distance_to(_last_bike_position)
@@ -494,9 +501,10 @@ func _add_multimesh(mesh: Mesh, transforms: Array[Transform3D], material: Materi
     add_child(instance)
 
 func _build_rider() -> void:
-    var rider_root := Node3D.new()
-    rider_root.name = "RiderVisual"
-    bike.add_child(rider_root)
+    rider_visual = Node3D.new()
+    rider_visual.name = "RiderVisual"
+    bike.add_child(rider_visual)
+    var rider_root := rider_visual
 
     var torso := CapsuleMesh.new()
     torso.radius = 0.22
@@ -529,14 +537,21 @@ func _build_rider() -> void:
     _add_box(rider_root, "RiderBackProtector", Vector3(0.0, 0.73, 0.26), Vector3(0.29, 0.42, 0.12), _material(Color(0.10, 0.115, 0.12), 0.46, 0.58))
     var jacket := _material(Color(0.07, 0.095, 0.12), 0.72, 0.0)
     var gloves := _material(Color(0.025, 0.03, 0.035), 0.72, 0.0)
+    var armor := _material(Color(0.82, 0.075, 0.025), 0.38, 0.12)
+    var boot_mat := _material(Color(0.035, 0.045, 0.052), 0.52, 0.18)
+    _add_box(rider_root, "LeftShoulderArmor", Vector3(-0.22, 0.88, 0.00), Vector3(0.16, 0.18, 0.22), armor)
+    _add_box(rider_root, "RightShoulderArmor", Vector3(0.22, 0.88, 0.00), Vector3(0.16, 0.18, 0.22), armor)
+    _add_box(rider_root, "ChestProtector", Vector3(0.0, 0.83, -0.145), Vector3(0.31, 0.28, 0.075), armor)
+    _add_box(rider_root, "LeftKneeGuard", Vector3(-0.20, 0.12, 0.18), Vector3(0.14, 0.20, 0.12), armor)
+    _add_box(rider_root, "RightKneeGuard", Vector3(0.20, 0.12, 0.18), Vector3(0.14, 0.20, 0.12), armor)
     _add_tube(rider_root, Vector3(-0.17, 0.88, -0.02), Vector3(-0.29, 0.55, -0.62), 0.085, jacket)
     _add_tube(rider_root, Vector3(0.17, 0.88, -0.02), Vector3(0.29, 0.55, -0.62), 0.085, jacket)
     _add_sphere(rider_root, "LeftGlove", Vector3(-0.29, 0.54, -0.66), Vector3(0.11, 0.09, 0.13), gloves)
     _add_sphere(rider_root, "RightGlove", Vector3(0.29, 0.54, -0.66), Vector3(0.11, 0.09, 0.13), gloves)
     _add_tube(rider_root, Vector3(-0.14, 0.48, 0.22), Vector3(-0.19, -0.16, 0.43), 0.12, jacket)
     _add_tube(rider_root, Vector3(0.14, 0.48, 0.22), Vector3(0.19, -0.16, 0.43), 0.12, jacket)
-    _add_box(rider_root, "LeftBoot", Vector3(-0.19, -0.22, 0.31), Vector3(0.17, 0.19, 0.31), gloves)
-    _add_box(rider_root, "RightBoot", Vector3(0.19, -0.22, 0.31), Vector3(0.17, 0.19, 0.31), gloves)
+    _add_box(rider_root, "LeftBoot", Vector3(-0.19, -0.22, 0.31), Vector3(0.17, 0.19, 0.31), boot_mat)
+    _add_box(rider_root, "RightBoot", Vector3(0.19, -0.22, 0.31), Vector3(0.17, 0.19, 0.31), boot_mat)
 
 func _build_bike() -> void:
     bike = RigidBody3D.new()
