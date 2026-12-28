@@ -63,6 +63,10 @@ var race_status_label: Label
 var race_result_label: Label
 var race_action_button: Button
 var race_overlay: PanelContainer
+var race_checkpoint_progress: float = -0.018
+var race_fall_count: int = 0
+var race_penalty_seconds: float = 0.0
+var race_checkpoint_label: Label
 
 func _ready() -> void:
     Engine.max_fps = 60
@@ -191,8 +195,17 @@ func _physics_process(delta: float) -> void:
     _recovery_cooldown = maxf(0.0, _recovery_cooldown - delta)
     var progress_t := clampf(-bike.global_position.z / track_length, -0.035, 1.06)
     var road_point := _path_point(progress_t)
+    if race_state == "RUNNING" and progress_t >= race_checkpoint_progress + 0.245 and progress_t < 0.98:
+        race_checkpoint_progress = minf(0.98, floorf(progress_t / 0.25) * 0.25)
+        _update_checkpoint_label()
     if _recovery_cooldown <= 0.0 and (bike.global_position.y < road_point.y - 3.0 or absf(bike.global_position.x - road_point.x) > ROAD_WIDTH * 1.25 + ROAD_SHOULDER):
-        _reset_bike()
+        if race_state == "RUNNING":
+            race_fall_count += 1
+            race_penalty_seconds += 3.0
+            race_elapsed += 3.0
+            _update_race_timer()
+            _update_checkpoint_label()
+        _reset_bike(race_checkpoint_progress)
         _recovery_cooldown = 1.0
 
     _update_wheel(front_ray, front_wheel, delta)
@@ -214,10 +227,10 @@ func _physics_process(delta: float) -> void:
     if is_instance_valid(distance_label):
         distance_label.text = "%04d M" % int(_distance_travelled)
 
-func _reset_bike() -> void:
+func _reset_bike(target_progress: float = -0.018) -> void:
     if not is_instance_valid(bike):
         return
-    var progress_t := clampf(-bike.global_position.z / track_length, -0.018, 1.02)
+    var progress_t := clampf(target_progress, -0.018, 1.02)
     var road_point := _path_point(progress_t)
     var tangent := _path_tangent(progress_t)
     bike.linear_velocity = Vector3.ZERO
@@ -1482,6 +1495,14 @@ func _build_hud() -> void:
     race_timer_label.add_theme_constant_override("outline_size", 3)
     race_timer_label.add_theme_color_override("font_outline_color", Color(0.03, 0.045, 0.055, 0.82))
     layer.add_child(race_timer_label)
+    race_checkpoint_label = Label.new()
+    race_checkpoint_label.text = "CHECKPOINT  0/4   FALLS  0   PENALTY  +0S"
+    race_checkpoint_label.position = Vector2(28.0, 216.0)
+    race_checkpoint_label.add_theme_font_size_override("font_size", 13)
+    race_checkpoint_label.add_theme_color_override("font_color", Color(0.78, 0.84, 0.86))
+    race_checkpoint_label.add_theme_constant_override("outline_size", 3)
+    race_checkpoint_label.add_theme_color_override("font_outline_color", Color(0.03, 0.045, 0.055, 0.82))
+    layer.add_child(race_checkpoint_label)
 
 func _build_race_overlay() -> void:
     var layer := CanvasLayer.new()
@@ -1553,6 +1574,9 @@ func _start_race() -> void:
     race_state = "RUNNING"
     race_elapsed = 0.0
     _distance_travelled = 0.0
+    race_checkpoint_progress = -0.018
+    race_fall_count = 0
+    race_penalty_seconds = 0.0
     # Every attempt begins at the actual start gate, including retries after
     # finishing; never inherit the previous run's track position.
     bike.global_position = _path_point(-0.018) + Vector3.UP * 1.08
@@ -1560,6 +1584,7 @@ func _start_race() -> void:
     race_overlay.visible = false
     if is_instance_valid(race_timer_label):
         race_timer_label.text = "TIME  00:00.00"
+    _update_checkpoint_label()
 
 func _finish_race() -> void:
     if race_state != "RUNNING":
@@ -1572,6 +1597,8 @@ func _finish_race() -> void:
         config.save("user://race_records.cfg")
     race_status_label.text = "STAGE 01  /  FINISH"
     race_result_label.text = "FINISH  " + _format_race_time(race_elapsed)
+    if race_fall_count > 0:
+        race_status_label.text = "%d FALLS  /  +%d SEC PENALTY" % [race_fall_count, int(race_penalty_seconds)]
     race_action_button.text = "RACE AGAIN"
     race_overlay.visible = true
 
@@ -1585,6 +1612,11 @@ func _load_race_record() -> void:
 func _update_race_timer() -> void:
     if is_instance_valid(race_timer_label):
         race_timer_label.text = "TIME  " + _format_race_time(race_elapsed)
+
+func _update_checkpoint_label() -> void:
+    if is_instance_valid(race_checkpoint_label):
+        var checkpoint_number := clampi(int(floor((race_checkpoint_progress + 0.018) / 0.25)), 0, 4)
+        race_checkpoint_label.text = "CHECKPOINT  %d/4   FALLS  %d   PENALTY  +%dS" % [checkpoint_number, race_fall_count, int(race_penalty_seconds)]
 
 func _format_race_time(seconds: float) -> String:
     var minutes := int(floor(seconds / 60.0))
