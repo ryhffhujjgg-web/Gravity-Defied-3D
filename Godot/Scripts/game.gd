@@ -267,6 +267,13 @@ func _physics_process(delta: float) -> void:
     if is_instance_valid(distance_label):
         distance_label.text = "%04d M" % int(_distance_travelled)
 
+func _on_manual_reset_pressed() -> void:
+    var reset_progress := race_checkpoint_progress if race_state == "RUNNING" else -0.018
+    _reset_bike(reset_progress)
+    _recovery_cooldown = 1.0
+    if is_instance_valid(respawn_audio):
+        respawn_audio.play()
+
 func _reset_bike(target_progress: float = -0.018) -> void:
     if not is_instance_valid(bike):
         return
@@ -283,6 +290,8 @@ func _reset_bike(target_progress: float = -0.018) -> void:
     bike.constant_torque = Vector3.ZERO
     bike.sleeping = false
     _previous_forward_speed = 0.0
+    _steering_input = 0.0
+    _steering_angle_current = 0.0
     _was_grounded = false
     _landing_reaction = 0.0
     _rider_pitch_feedback = 0.0
@@ -1813,7 +1822,7 @@ func _build_touch_controls() -> void:
     reset.add_theme_stylebox_override("normal", reset_style)
     reset.add_theme_stylebox_override("hover", reset_style)
     reset.add_theme_stylebox_override("pressed", reset_style)
-    reset.pressed.connect(_reset_bike)
+    reset.pressed.connect(_on_manual_reset_pressed)
     layer.add_child(reset)
 
 func _add_touch_button(parent: CanvasLayer, caption: String, action: String, offset: Vector2, size: Vector2, color: Color, right_side: bool) -> void:
