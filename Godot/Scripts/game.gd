@@ -235,14 +235,23 @@ func _apply_suspension(ray: RayCast3D, spring_scale: float, damping_scale: float
     var compression_damping := axle_damping * (1.0 + compression * 1.6)
     compression_damping *= 1.0 + minf(compression_speed / 8.0, 1.5) * 0.45
     var rebound_damping := axle_damping * 0.72 * (1.0 + compression * 0.8)
+    # Bound damper contribution independently from the spring. This keeps
+    # extreme contact-point velocities from turning one physics tick into a
+    # suspension impulse, while retaining firm compression and rebound control.
     var damping_force := -compression_speed * compression_damping + rebound_speed * rebound_damping
+    damping_force = clampf(damping_force, -axle_spring * 1.35, axle_spring * 0.68)
 
     # Progressive spring and a quadratic bump stop protect the final part
     # of travel without making the initial stroke unnecessarily harsh.
     var progressive_rate := 1.0 + compression * 1.25
     var bump_stop_ratio := clampf((compression - 0.46) / 0.16, 0.0, 1.0)
     var bump_stop_force := bump_stop_ratio * bump_stop_ratio * axle_spring * 0.9 * bump_scale
-    var spring_force := maxf(0.0, compression * axle_spring * progressive_rate + bump_stop_force - damping_force)
+    var spring_request := compression * axle_spring * progressive_rate + bump_stop_force - damping_force
+    # A hard ceiling prevents a deep landing or a bad raycast frame from
+    # producing an unbounded chassis kick. The progressive bump stop remains
+    # active below the ceiling, so normal landings still use the full stroke.
+    var max_suspension_force := axle_spring * (2.35 + 0.12 * bump_scale)
+    var spring_force := clampf(spring_request, 0.0, max_suspension_force)
     bike.apply_force(hit_normal * spring_force, hit_point - bike.global_position)
     return spring_force
 
