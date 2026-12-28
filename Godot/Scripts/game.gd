@@ -25,6 +25,9 @@ var rear_ray: RayCast3D
 var front_wheel: Node3D
 var rear_wheel: Node3D
 var rider_visual: Node3D
+var front_fork_visuals: Array[MeshInstance3D] = []
+var rear_swingarm_visuals: Array[MeshInstance3D] = []
+var rear_shock_visual: MeshInstance3D
 var held_actions: Dictionary = {}
 var touch_buttons: Array[Button] = []
 var road_material: Material
@@ -112,6 +115,7 @@ func _physics_process(delta: float) -> void:
 
     _update_wheel(front_ray, front_wheel, delta)
     _update_wheel(rear_ray, rear_wheel, delta)
+    _update_suspension_visuals()
     if is_instance_valid(front_wheel):
         front_wheel.rotation.y = lerpf(front_wheel.rotation.y, steer * 0.30, 1.0 - exp(-10.0 * delta))
     if is_instance_valid(rider_visual):
@@ -598,18 +602,13 @@ func _build_bike() -> void:
     _add_tube(bike, Vector3(0.0, -0.31, 0.66), Vector3(0.0, -0.12, -0.04), 0.048, frame_mat)
     _add_tube(bike, Vector3(0.0, -0.12, -0.04), Vector3(0.0, 0.28, -0.30), 0.048, frame_mat)
     for side in [-1.0, 1.0]:
-        _add_tube(bike, Vector3(side * 0.15, 0.25, -0.51), Vector3(side * 0.15, -0.34, -0.72), 0.045, metal_mat)
         _add_tube(bike, Vector3(side * 0.16, -0.27, 0.53), Vector3(side * 0.16, -0.37, 0.67), 0.035, dark_metal)
         _add_tube(bike, Vector3(side * 0.16, 0.47, -0.57), Vector3(side * 0.16, 0.48, -0.88), 0.023, metal_mat)
 
     _add_tube(bike, Vector3(0.0, 0.23, -0.58), Vector3(0.0, 0.23, -0.94), 0.035, metal_mat)
     _add_tube(bike, Vector3(-0.42, 0.23, -0.94), Vector3(0.42, 0.23, -0.94), 0.033, dark_metal)
     _add_tube(bike, Vector3(0.0, -0.22, 0.30), Vector3(0.0, -0.40, 0.68), 0.075, metal_mat)
-    # Twin fork tubes and lower guards, aligned with the front wheel travel.
-    for side in [-1.0, 1.0]:
-        _add_tube(bike, Vector3(side * 0.15, 0.31, -0.54), Vector3(side * 0.15, -0.34, -0.70), 0.038, metal_mat)
-        _add_tube(bike, Vector3(side * 0.15, -0.25, -0.68), Vector3(side * 0.15, -0.39, -0.70), 0.052, dark_metal)
-    _add_tube(bike, Vector3(0.0, -0.40, 0.68), Vector3(0.0, -0.35, -0.72), 0.034, frame_mat)
+    # Suspension arms are animated from the actual raycast wheel positions.
 
     _add_box(bike, "ExhaustCan", Vector3(0.25, 0.02, 0.48), Vector3(0.15, 0.17, 0.63), metal_mat)
     _add_tube(bike, Vector3(0.18, -0.12, -0.02), Vector3(0.24, 0.0, 0.42), 0.052, metal_mat)
@@ -620,6 +619,11 @@ func _build_bike() -> void:
     rear_wheel = _make_wheel(Vector3(0.0, -0.40, WHEELBASE * 0.5), rubber_mat, metal_mat, dark_metal)
     front_ray = _make_suspension_ray("FrontSuspension", Vector3(0.0, -0.16, -WHEELBASE * 0.5))
     rear_ray = _make_suspension_ray("RearSuspension", Vector3(0.0, -0.16, WHEELBASE * 0.5))
+
+    for side in [-1.0, 1.0]:
+        front_fork_visuals.append(_make_dynamic_tube(bike, Vector3(side * 0.15, 0.31, -0.54), front_wheel.position + Vector3(side * 0.15, 0.02, -0.02), 0.038, metal_mat))
+        rear_swingarm_visuals.append(_make_dynamic_tube(bike, Vector3(side * 0.14, -0.24, 0.28), rear_wheel.position + Vector3(side * 0.12, 0.0, 0.0), 0.055, frame_mat))
+    rear_shock_visual = _make_dynamic_tube(bike, Vector3(0.0, 0.18, 0.34), rear_wheel.position + Vector3(0.0, 0.19, 0.0), 0.045, metal_mat)
 
     _build_rider()
 
@@ -740,6 +744,42 @@ func _make_wheel(offset: Vector3, tire_material: Material, rim_material: Materia
             link.material_override = rim_material
             wheel.add_child(link)
     return wheel
+
+func _make_dynamic_tube(parent: Node3D, a: Vector3, b: Vector3, radius: float, material: Material) -> MeshInstance3D:
+    var cylinder := CylinderMesh.new()
+    cylinder.top_radius = radius
+    cylinder.bottom_radius = radius
+    cylinder.height = maxf(0.01, a.distance_to(b))
+    cylinder.radial_segments = 10
+    var instance := MeshInstance3D.new()
+    instance.mesh = cylinder
+    instance.material_override = material
+    parent.add_child(instance)
+    _set_dynamic_tube(instance, a, b)
+    return instance
+
+func _set_dynamic_tube(instance: MeshInstance3D, a: Vector3, b: Vector3) -> void:
+    if not is_instance_valid(instance):
+        return
+    var direction := b - a
+    var length := maxf(direction.length(), 0.01)
+    var cylinder := instance.mesh as CylinderMesh
+    if cylinder != null:
+        cylinder.height = length
+    instance.position = (a + b) * 0.5
+    instance.quaternion = Quaternion(Vector3.UP, direction.normalized())
+
+func _update_suspension_visuals() -> void:
+    if not is_instance_valid(front_wheel) or not is_instance_valid(rear_wheel):
+        return
+    for i in range(front_fork_visuals.size()):
+        var side := -0.15 if i == 0 else 0.15
+        _set_dynamic_tube(front_fork_visuals[i], Vector3(side, 0.31, -0.54), front_wheel.position + Vector3(side, 0.02, -0.02))
+    for i in range(rear_swingarm_visuals.size()):
+        var side := -0.14 if i == 0 else 0.14
+        _set_dynamic_tube(rear_swingarm_visuals[i], Vector3(side, -0.24, 0.28), rear_wheel.position + Vector3(side * 0.86, 0.0, 0.0))
+    if is_instance_valid(rear_shock_visual):
+        _set_dynamic_tube(rear_shock_visual, Vector3(0.0, 0.18, 0.34), rear_wheel.position + Vector3(0.0, 0.19, 0.0))
 
 func _add_tube(parent: Node3D, a: Vector3, b: Vector3, radius: float, material: Material) -> void:
     var direction := b - a
