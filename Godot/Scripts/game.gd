@@ -114,11 +114,13 @@ func _physics_process(delta: float) -> void:
 
     var throttle := maxf(Input.get_action_strength("throttle"), 1.0 if held_actions.get("throttle", false) else 0.0)
     var brake := maxf(Input.get_action_strength("brake"), 1.0 if held_actions.get("brake", false) else 0.0)
+    var steer := maxf(Input.get_action_strength("steer_right"), 1.0 if held_actions.get("steer_right", false) else 0.0) - maxf(Input.get_action_strength("steer_left"), 1.0 if held_actions.get("steer_left", false) else 0.0)
+    var lean := maxf(Input.get_action_strength("lean_forward"), 1.0 if held_actions.get("lean_forward", false) else 0.0) - maxf(Input.get_action_strength("lean_back"), 1.0 if held_actions.get("lean_back", false) else 0.0)
     if race_state != "RUNNING":
         throttle = 0.0
         brake = 0.0
-    var steer := maxf(Input.get_action_strength("steer_right"), 1.0 if held_actions.get("steer_right", false) else 0.0) - maxf(Input.get_action_strength("steer_left"), 1.0 if held_actions.get("steer_left", false) else 0.0)
-    var lean := maxf(Input.get_action_strength("lean_forward"), 1.0 if held_actions.get("lean_forward", false) else 0.0) - maxf(Input.get_action_strength("lean_back"), 1.0 if held_actions.get("lean_back", false) else 0.0)
+        steer = 0.0
+        lean = 0.0
 
     # Touch controls are digital, so filter their input before it reaches the
     # tire model. Faster release than engagement keeps the bike responsive
