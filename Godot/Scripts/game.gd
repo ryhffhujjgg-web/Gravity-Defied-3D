@@ -28,6 +28,11 @@ var rider_visual: Node3D
 var front_fork_visuals: Array[MeshInstance3D] = []
 var rear_swingarm_visuals: Array[MeshInstance3D] = []
 var rear_shock_visual: MeshInstance3D
+var chain_multimesh: MultiMesh
+var front_caliper_visual: Node3D
+var rear_caliper_visual: Node3D
+var front_brake_hose: MeshInstance3D
+var rear_brake_hose: MeshInstance3D
 var held_actions: Dictionary = {}
 var touch_buttons: Array[Button] = []
 var road_material: Material
@@ -624,6 +629,11 @@ func _build_bike() -> void:
         front_fork_visuals.append(_make_dynamic_tube(bike, Vector3(side * 0.15, 0.31, -0.54), front_wheel.position + Vector3(side * 0.15, 0.02, -0.02), 0.038, metal_mat))
         rear_swingarm_visuals.append(_make_dynamic_tube(bike, Vector3(side * 0.14, -0.24, 0.28), rear_wheel.position + Vector3(side * 0.12, 0.0, 0.0), 0.055, frame_mat))
     rear_shock_visual = _make_dynamic_tube(bike, Vector3(0.0, 0.18, 0.34), rear_wheel.position + Vector3(0.0, 0.19, 0.0), 0.045, metal_mat)
+    _build_drive_chain(metal_mat, dark_metal)
+    front_caliper_visual = _build_brake_caliper("FrontBrakeCaliper", dark_metal, red_mat)
+    rear_caliper_visual = _build_brake_caliper("RearBrakeCaliper", dark_metal, red_mat)
+    front_brake_hose = _make_dynamic_tube(bike, Vector3(0.16, 0.30, -0.52), front_wheel.position + Vector3(0.20, 0.10, -0.13), 0.012, black_mat)
+    rear_brake_hose = _make_dynamic_tube(bike, Vector3(0.17, -0.10, 0.39), rear_wheel.position + Vector3(0.20, 0.10, -0.13), 0.012, black_mat)
 
     _build_rider()
 
@@ -636,6 +646,94 @@ func _build_bike() -> void:
     bike.add_child(headlight)
 
     _last_bike_position = bike.global_position
+
+func _build_drive_chain(metal_mat: Material, dark_mat: Material) -> void:
+    # Front countershaft sprocket and a lightweight instanced chain loop.
+    var front_center := Vector3(-0.17, -0.23, 0.12)
+    var sprocket_mesh := CylinderMesh.new()
+    sprocket_mesh.top_radius = 0.115
+    sprocket_mesh.bottom_radius = 0.115
+    sprocket_mesh.height = 0.038
+    sprocket_mesh.radial_segments = 28
+    var sprocket_instance := MeshInstance3D.new()
+    sprocket_instance.mesh = sprocket_mesh
+    sprocket_instance.rotation.z = PI * 0.5
+    sprocket_instance.position = front_center
+    sprocket_instance.material_override = metal_mat
+    bike.add_child(sprocket_instance)
+    for i in range(14):
+        var angle := TAU * float(i) / 14.0
+        var tooth := MeshInstance3D.new()
+        var tooth_mesh := BoxMesh.new()
+        tooth_mesh.size = Vector3(0.026, 0.026, 0.035)
+        tooth.mesh = tooth_mesh
+        tooth.position = front_center + Vector3(0.0, cos(angle) * 0.112, sin(angle) * 0.112)
+        tooth.rotation.x = -angle
+        tooth.material_override = dark_mat
+        bike.add_child(tooth)
+
+    var link_mesh := BoxMesh.new()
+    link_mesh.size = Vector3(0.022, 0.046, 0.075)
+    chain_multimesh = MultiMesh.new()
+    chain_multimesh.transform_format = MultiMesh.TRANSFORM_3D
+    chain_multimesh.mesh = link_mesh
+    chain_multimesh.instance_count = 64
+    var chain_instance := MultiMeshInstance3D.new()
+    chain_instance.name = "LiveDriveChain"
+    chain_instance.multimesh = chain_multimesh
+    chain_instance.material_override = _material(Color(0.24, 0.27, 0.28), 0.38, 0.82)
+    chain_instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+    bike.add_child(chain_instance)
+    _update_chain_visuals()
+
+func _chain_loop_points(front_center: Vector3, rear_center: Vector3) -> Array[Vector3]:
+    var points: Array[Vector3] = []
+    var axis := (rear_center - front_center).normalized()
+    var side := Vector3(0.0, axis.z, -axis.y).normalized()
+    var front_radius := 0.115
+    var rear_radius := 0.205
+    var front_upper := front_center + side * front_radius
+    var rear_upper := rear_center + side * rear_radius
+    var rear_lower := rear_center - side * rear_radius
+    var front_lower := front_center - side * front_radius
+    for i in range(16):
+        var t := float(i) / 16.0
+        points.append(front_upper.lerp(rear_upper, t))
+    for i in range(16):
+        var angle := PI * float(i) / 16.0
+        points.append(rear_center + (side * cos(angle) + axis * sin(angle)) * rear_radius)
+    for i in range(16):
+        var t := float(i) / 16.0
+        points.append(rear_lower.lerp(front_lower, t))
+    for i in range(16):
+        var angle := PI * float(i) / 16.0
+        points.append(front_center + (-side * cos(angle) - axis * sin(angle)) * front_radius)
+    return points
+
+func _update_chain_visuals() -> void:
+    if chain_multimesh == null or not is_instance_valid(rear_wheel):
+        return
+    var front_center := Vector3(-0.17, -0.23, 0.12)
+    var rear_center := Vector3(-0.17, rear_wheel.position.y, rear_wheel.position.z)
+    var points := _chain_loop_points(front_center, rear_center)
+    for i in range(points.size()):
+        var a := points[i]
+        var b := points[(i + 1) % points.size()]
+        var tangent := (b - a).normalized()
+        var x_axis := Vector3.RIGHT
+        var y_axis := tangent.cross(x_axis).normalized()
+        var basis := Basis(x_axis, y_axis, tangent)
+        chain_multimesh.set_instance_transform(i, Transform3D(basis, (a + b) * 0.5))
+
+func _build_brake_caliper(node_name: String, body_material: Material, accent_material: Material) -> Node3D:
+    var root := Node3D.new()
+    root.name = node_name
+    bike.add_child(root)
+    _add_box(root, "CaliperBody", Vector3.ZERO, Vector3(0.105, 0.19, 0.17), body_material)
+    _add_box(root, "CaliperBridge", Vector3(0.018, 0.07, 0.19), Vector3(0.12, 0.055, 0.20), accent_material)
+    for i in range(2):
+        _add_sphere(root, "Piston%d" % i, Vector3(0.058, -0.045 + float(i) * 0.09, -0.02), Vector3(0.035, 0.045, 0.045), accent_material)
+    return root
 
 func _make_suspension_ray(node_name: String, offset: Vector3) -> RayCast3D:
     var ray := RayCast3D.new()
@@ -686,6 +784,24 @@ func _make_wheel(offset: Vector3, tire_material: Material, rim_material: Materia
     disc_instance.rotation.z = PI * 0.5
     disc_instance.material_override = hub_material
     wheel.add_child(disc_instance)
+
+    # A perforated floating rotor on the brake side of each wheel.
+    var rotor_material := _material(Color(0.52, 0.56, 0.58), 0.30, 0.88)
+    var rotor_mesh := TorusMesh.new()
+    rotor_mesh.inner_radius = 0.158
+    rotor_mesh.outer_radius = 0.205
+    rotor_mesh.rings = 8
+    rotor_mesh.ring_segments = 36
+    var rotor_instance := MeshInstance3D.new()
+    rotor_instance.mesh = rotor_mesh
+    rotor_instance.rotation.y = PI * 0.5
+    rotor_instance.position.x = 0.132
+    rotor_instance.material_override = rotor_material
+    wheel.add_child(rotor_instance)
+    var drill_material := _material(Color(0.025, 0.03, 0.035), 0.75, 0.18)
+    for i in range(8):
+        var angle := TAU * float(i) / 8.0
+        _add_sphere(wheel, "RotorDrill%d" % i, Vector3(0.145, cos(angle) * 0.183, sin(angle) * 0.183), Vector3(0.018, 0.018, 0.018), drill_material)
 
     var hub := SphereMesh.new()
     hub.radius = 0.105
@@ -780,6 +896,16 @@ func _update_suspension_visuals() -> void:
         _set_dynamic_tube(rear_swingarm_visuals[i], Vector3(side, -0.24, 0.28), rear_wheel.position + Vector3(side * 0.86, 0.0, 0.0))
     if is_instance_valid(rear_shock_visual):
         _set_dynamic_tube(rear_shock_visual, Vector3(0.0, 0.18, 0.34), rear_wheel.position + Vector3(0.0, 0.19, 0.0))
+    if is_instance_valid(front_caliper_visual):
+        front_caliper_visual.position = front_wheel.position + Vector3(0.20, 0.10, -0.13)
+        front_caliper_visual.rotation.y = front_wheel.rotation.y
+    if is_instance_valid(rear_caliper_visual):
+        rear_caliper_visual.position = rear_wheel.position + Vector3(0.20, 0.10, -0.13)
+    if is_instance_valid(front_brake_hose):
+        _set_dynamic_tube(front_brake_hose, Vector3(0.16, 0.30, -0.52), front_caliper_visual.position + Vector3(0.0, 0.04, 0.0))
+    if is_instance_valid(rear_brake_hose):
+        _set_dynamic_tube(rear_brake_hose, Vector3(0.17, -0.10, 0.39), rear_caliper_visual.position + Vector3(0.0, 0.04, 0.0))
+    _update_chain_visuals()
 
 func _add_tube(parent: Node3D, a: Vector3, b: Vector3, radius: float, material: Material) -> void:
     var direction := b - a
