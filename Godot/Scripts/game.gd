@@ -583,6 +583,8 @@ func _build_bike() -> void:
     var red_mat := _material(Color(0.72, 0.035, 0.022), 0.27, 0.24)
     var black_mat := _material(Color(0.025, 0.03, 0.035), 0.72, 0.0)
     var rubber_mat := _material(Color(0.018, 0.022, 0.024), 0.92, 0.0)
+    var engine_alloy := _material(Color(0.31, 0.34, 0.35), 0.32, 0.78)
+    var brass_mat := _material(Color(0.48, 0.29, 0.11), 0.34, 0.72)
         
     var chassis_shape := CollisionShape3D.new()
     var chassis_box := BoxShape3D.new()
@@ -594,6 +596,22 @@ func _build_bike() -> void:
     _add_box(bike, "EngineCore", Vector3(0.0, -0.13, 0.02), Vector3(0.42, 0.48, 0.48), dark_metal)
     for i in range(7):
         _add_box(bike, "CoolingFin%d" % i, Vector3(0.0, -0.04 + float(i) * 0.055, -0.20), Vector3(0.49, 0.025, 0.31), metal_mat)
+    # Engine side covers, clutch housing and visible fasteners.
+    for side in [-1.0, 1.0]:
+        var cover := CylinderMesh.new()
+        cover.top_radius = 0.19
+        cover.bottom_radius = 0.19
+        cover.height = 0.055
+        cover.radial_segments = 32
+        var cover_instance := MeshInstance3D.new()
+        cover_instance.mesh = cover
+        cover_instance.rotation.z = PI * 0.5
+        cover_instance.position = Vector3(side * 0.235, -0.17, 0.02)
+        cover_instance.material_override = engine_alloy
+        bike.add_child(cover_instance)
+        for bolt_index in range(6):
+            var bolt_angle := TAU * float(bolt_index) / 6.0
+            _add_sphere(bike, "EngineBolt_%d_%d" % [int(side), bolt_index], Vector3(side * 0.27, -0.17 + cos(bolt_angle) * 0.145, 0.02 + sin(bolt_angle) * 0.145), Vector3(0.018, 0.018, 0.018), brass_mat)
     _add_box(bike, "FuelTank", Vector3(0.0, 0.31, -0.20), Vector3(0.49, 0.32, 0.58), red_mat)
     _add_box(bike, "Seat", Vector3(0.0, 0.30, 0.34), Vector3(0.42, 0.14, 0.57), black_mat)
     _add_box(bike, "RearFender", Vector3(0.0, 0.15, 0.76), Vector3(0.32, 0.09, 0.47), red_mat)
@@ -606,6 +624,13 @@ func _build_bike() -> void:
     _add_tube(bike, Vector3(0.0, 0.13, 0.28), Vector3(0.0, 0.28, -0.30), 0.052, frame_mat)
     _add_tube(bike, Vector3(0.0, -0.31, 0.66), Vector3(0.0, -0.12, -0.04), 0.048, frame_mat)
     _add_tube(bike, Vector3(0.0, -0.12, -0.04), Vector3(0.0, 0.28, -0.30), 0.048, frame_mat)
+    # Reinforced subframe and triangulated cradle details.
+    for side in [-1.0, 1.0]:
+        _add_tube(bike, Vector3(side * 0.18, -0.28, 0.58), Vector3(side * 0.18, 0.20, 0.34), 0.032, metal_mat)
+        _add_tube(bike, Vector3(side * 0.18, 0.20, 0.34), Vector3(side * 0.18, 0.26, -0.22), 0.032, metal_mat)
+        _add_tube(bike, Vector3(side * 0.19, -0.12, -0.08), Vector3(side * 0.19, -0.30, 0.34), 0.026, dark_metal)
+        _add_box(bike, "Footpeg_%d" % int(side), Vector3(side * 0.29, -0.28, 0.18), Vector3(0.20, 0.045, 0.09), dark_metal)
+        _add_box(bike, "FootpegGrip_%d" % int(side), Vector3(side * 0.34, -0.25, 0.18), Vector3(0.10, 0.025, 0.095), metal_mat)
     for side in [-1.0, 1.0]:
         _add_tube(bike, Vector3(side * 0.16, -0.27, 0.53), Vector3(side * 0.16, -0.37, 0.67), 0.035, dark_metal)
         _add_tube(bike, Vector3(side * 0.16, 0.47, -0.57), Vector3(side * 0.16, 0.48, -0.88), 0.023, metal_mat)
@@ -616,6 +641,10 @@ func _build_bike() -> void:
     # Suspension arms are animated from the actual raycast wheel positions.
 
     _add_box(bike, "ExhaustCan", Vector3(0.25, 0.02, 0.48), Vector3(0.15, 0.17, 0.63), metal_mat)
+    # Four-segment exhaust header flowing from the cylinder to the silencer.
+    var exhaust_points := [Vector3(0.16, -0.16, -0.13), Vector3(0.22, -0.24, -0.28), Vector3(0.27, -0.19, -0.48), Vector3(0.27, -0.02, -0.56), Vector3(0.25, 0.02, 0.18)]
+    for i in range(exhaust_points.size() - 1):
+        _add_tube(bike, exhaust_points[i], exhaust_points[i + 1], 0.035, brass_mat)
     _add_tube(bike, Vector3(0.18, -0.12, -0.02), Vector3(0.24, 0.0, 0.42), 0.052, metal_mat)
     _add_sphere(bike, "FrontHub", Vector3(0.0, -0.40, -0.68), Vector3(0.14, 0.14, 0.14), metal_mat)
     _add_sphere(bike, "RearHub", Vector3(0.0, -0.40, 0.68), Vector3(0.14, 0.14, 0.14), metal_mat)
@@ -625,6 +654,11 @@ func _build_bike() -> void:
     front_ray = _make_suspension_ray("FrontSuspension", Vector3(0.0, -0.16, -WHEELBASE * 0.5))
     rear_ray = _make_suspension_ray("RearSuspension", Vector3(0.0, -0.16, WHEELBASE * 0.5))
 
+    # Swingarm cross brace, axle blocks and chain guide.
+    _add_tube(bike, Vector3(-0.14, -0.24, 0.28), Vector3(0.14, -0.24, 0.28), 0.045, metal_mat)
+    _add_box(bike, "ChainGuide", Vector3(-0.19, -0.28, 0.48), Vector3(0.07, 0.10, 0.34), dark_metal)
+    _add_box(bike, "RearAxleBlockL", Vector3(-0.16, -0.40, 0.68), Vector3(0.11, 0.12, 0.15), engine_alloy)
+    _add_box(bike, "RearAxleBlockR", Vector3(0.16, -0.40, 0.68), Vector3(0.11, 0.12, 0.15), engine_alloy)
     for side in [-1.0, 1.0]:
         front_fork_visuals.append(_make_dynamic_tube(bike, Vector3(side * 0.15, 0.31, -0.54), front_wheel.position + Vector3(side * 0.15, 0.02, -0.02), 0.038, metal_mat))
         rear_swingarm_visuals.append(_make_dynamic_tube(bike, Vector3(side * 0.14, -0.24, 0.28), rear_wheel.position + Vector3(side * 0.12, 0.0, 0.0), 0.055, frame_mat))
