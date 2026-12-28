@@ -605,6 +605,10 @@ func _build_bike() -> void:
     _add_tube(bike, Vector3(0.0, 0.23, -0.58), Vector3(0.0, 0.23, -0.94), 0.035, metal_mat)
     _add_tube(bike, Vector3(-0.42, 0.23, -0.94), Vector3(0.42, 0.23, -0.94), 0.033, dark_metal)
     _add_tube(bike, Vector3(0.0, -0.22, 0.30), Vector3(0.0, -0.40, 0.68), 0.075, metal_mat)
+    # Twin fork tubes and lower guards, aligned with the front wheel travel.
+    for side in [-1.0, 1.0]:
+        _add_tube(bike, Vector3(side * 0.15, 0.31, -0.54), Vector3(side * 0.15, -0.34, -0.70), 0.038, metal_mat)
+        _add_tube(bike, Vector3(side * 0.15, -0.25, -0.68), Vector3(side * 0.15, -0.39, -0.70), 0.052, dark_metal)
     _add_tube(bike, Vector3(0.0, -0.40, 0.68), Vector3(0.0, -0.35, -0.72), 0.034, frame_mat)
 
     _add_box(bike, "ExhaustCan", Vector3(0.25, 0.02, 0.48), Vector3(0.15, 0.17, 0.63), metal_mat)
@@ -696,16 +700,45 @@ func _make_wheel(offset: Vector3, tire_material: Material, rim_material: Materia
         _add_tube(wheel, Vector3(-0.075, 0.0, 0.0), endpoint, 0.008, rim_material)
         _add_tube(wheel, Vector3(0.075, 0.0, 0.0), endpoint, 0.008, rim_material)
 
-    for i in range(34):
-        var angle := TAU * float(i) / 34.0
-        var rib := MeshInstance3D.new()
-        var rib_mesh := BoxMesh.new()
-        rib_mesh.size = Vector3(0.24, 0.025, 0.045)
-        rib.mesh = rib_mesh
-        rib.position = Vector3(0.0, cos(angle) * (WHEEL_RADIUS - 0.006), sin(angle) * (WHEEL_RADIUS - 0.006))
-        rib.rotation.x = -angle
-        rib.material_override = tire_material
-        wheel.add_child(rib)
+    # Two staggered rows of chunky motocross knobs give the tire a real
+    # off-road tread silhouette instead of a smooth cylinder with thin ribs.
+    for row in range(2):
+        var side_x := -0.067 if row == 0 else 0.067
+        for i in range(30):
+            var angle := TAU * (float(i) + (0.5 if row == 1 else 0.0)) / 30.0
+            var lug := MeshInstance3D.new()
+            var lug_mesh := BoxMesh.new()
+            lug_mesh.size = Vector3(0.088, 0.075, 0.112)
+            lug.mesh = lug_mesh
+            lug.position = Vector3(side_x, cos(angle) * (WHEEL_RADIUS + 0.012), sin(angle) * (WHEEL_RADIUS + 0.012))
+            lug.rotation.x = -angle
+            lug.rotation.z = 0.10 if row == 0 else -0.10
+            lug.material_override = tire_material
+            wheel.add_child(lug)
+
+    # Rear sprocket and chain-side details.
+    if offset.z > 0.0:
+        var sprocket := CylinderMesh.new()
+        sprocket.top_radius = 0.205
+        sprocket.bottom_radius = 0.205
+        sprocket.height = 0.035
+        sprocket.radial_segments = 36
+        var sprocket_instance := MeshInstance3D.new()
+        sprocket_instance.mesh = sprocket
+        sprocket_instance.rotation.z = PI * 0.5
+        sprocket_instance.position.x = -0.145
+        sprocket_instance.material_override = hub_material
+        wheel.add_child(sprocket_instance)
+        for i in range(24):
+            var angle := TAU * float(i) / 24.0
+            var link := MeshInstance3D.new()
+            var link_mesh := BoxMesh.new()
+            link_mesh.size = Vector3(0.025, 0.035, 0.075)
+            link.mesh = link_mesh
+            link.position = Vector3(-0.17, cos(angle) * 0.205, sin(angle) * 0.205)
+            link.rotation.x = -angle
+            link.material_override = rim_material
+            wheel.add_child(link)
     return wheel
 
 func _add_tube(parent: Node3D, a: Vector3, b: Vector3, radius: float, material: Material) -> void:
