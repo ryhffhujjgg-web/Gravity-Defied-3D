@@ -178,6 +178,22 @@ func _path_point(t: float) -> Vector3:
 func _path_tangent(t: float) -> Vector3:
     return (_path_point(t + 0.001) - _path_point(t - 0.001)).normalized()
 
+
+func _track_frame(t: float) -> Basis:
+    var tangent := _path_tangent(t)
+    var side := tangent.cross(Vector3.UP).normalized()
+    var road_up := side.cross(tangent).normalized()
+    var before := _path_tangent(t - 0.004)
+    var after := _path_tangent(t + 0.004)
+    var sample_distance := _path_point(t - 0.004).distance_to(_path_point(t + 0.004))
+    var curvature := before.cross(after).y / maxf(sample_distance, 0.001)
+    # A restrained motorcycle-track berm: the outside edge rises through
+    # corners, while the same frame is reused by the collision segments.
+    var bank_angle := clampf(curvature * 5.2, -0.19, 0.19)
+    var banked_side := side * cos(bank_angle) + road_up * sin(bank_angle)
+    var banked_up := road_up * cos(bank_angle) - side * sin(bank_angle)
+    return Basis(banked_side, banked_up, -tangent).orthonormalized()
+
 func _path_x_at_z(z: float) -> float:
     return _path_point(-z / track_length).x
 
@@ -334,10 +350,12 @@ func _build_track() -> void:
         var tb := lerpf(t_start, t_end, float(i + 1) / float(TRACK_SEGMENTS))
         var ca := _path_point(ta)
         var cb := _path_point(tb)
-        var tangent_a := _path_tangent(ta)
-        var tangent_b := _path_tangent(tb)
-        var side_a := tangent_a.cross(Vector3.UP).normalized()
-        var side_b := tangent_b.cross(Vector3.UP).normalized()
+        var frame_a := _track_frame(ta)
+        var frame_b := _track_frame(tb)
+        var side_a := frame_a.x
+        var side_b := frame_b.x
+        var up_a := frame_a.y
+        var up_b := frame_b.y
         for j in range(TRACK_ACROSS_SEGMENTS):
             var u0 := float(j) / float(TRACK_ACROSS_SEGMENTS)
             var u1 := float(j + 1) / float(TRACK_ACROSS_SEGMENTS)
@@ -345,10 +363,12 @@ func _build_track() -> void:
             var lateral1 := (u1 - 0.5) * total_width
             var shoulder_drop0 := maxf(0.0, absf(lateral0) - ROAD_WIDTH * 0.5) * 0.035
             var shoulder_drop1 := maxf(0.0, absf(lateral1) - ROAD_WIDTH * 0.5) * 0.035
-            var a := ca + side_a * lateral0 + Vector3.UP * ((lateral0 / total_width) * 0.10 - shoulder_drop0)
-            var b := ca + side_a * lateral1 + Vector3.UP * ((lateral1 / total_width) * 0.10 - shoulder_drop1)
-            var c := cb + side_b * lateral0 + Vector3.UP * ((lateral0 / total_width) * 0.10 - shoulder_drop0)
-            var d := cb + side_b * lateral1 + Vector3.UP * ((lateral1 / total_width) * 0.10 - shoulder_drop1)
+            var crossfall0 := (lateral0 / total_width) * 0.10 - shoulder_drop0
+            var crossfall1 := (lateral1 / total_width) * 0.10 - shoulder_drop1
+            var a := ca + side_a * lateral0 + up_a * crossfall0
+            var b := ca + side_a * lateral1 + up_a * crossfall1
+            var c := cb + side_b * lateral0 + up_b * crossfall0
+            var d := cb + side_b * lateral1 + up_b * crossfall1
             st.set_uv(Vector2(u0, ta * track_length / 5.0)); st.add_vertex(a)
             st.set_uv(Vector2(u1, ta * track_length / 5.0)); st.add_vertex(b)
             st.set_uv(Vector2(u0, tb * track_length / 5.0)); st.add_vertex(c)
@@ -373,16 +393,15 @@ func _build_track() -> void:
         var tb := lerpf(t_start, t_end, float(i + 1) / float(TRACK_SEGMENTS))
         var ca := _path_point(ta)
         var cb := _path_point(tb)
-        var tangent := (cb - ca).normalized()
-        var midpoint := (ca + cb) * 0.5 + Vector3.UP * 0.025
+        var midpoint := (ca + cb) * 0.5
         var collider := CollisionShape3D.new()
         var box := BoxShape3D.new()
         box.size = Vector3(total_width, 0.30, ca.distance_to(cb) + 0.16)
         collider.shape = box
-        # Align the collider's full 3D basis to the road segment, including
-        # uphill/downhill pitch. Yaw-only boxes leave gaps on steep sections.
-        var road_basis := Basis.looking_at(tangent, Vector3.UP)
-        collider.transform = Transform3D(road_basis, midpoint)
+        # Match the visible road's pitch and banking exactly so the rider
+        # does not hit a flat collider beneath a visibly tilted surface.
+        var road_basis := _track_frame((ta + tb) * 0.5)
+        collider.transform = Transform3D(road_basis, midpoint + road_basis.y * 0.025)
         road_body.add_child(collider)
 
     _add_road_edge_markers()
