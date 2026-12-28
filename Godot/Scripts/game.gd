@@ -51,6 +51,10 @@ var _camera_velocity := Vector3.ZERO
 var _distance_travelled := 0.0
 var _last_bike_position := Vector3.ZERO
 var _recovery_cooldown: float = 0.0
+var _previous_forward_speed: float = 0.0
+var _rider_pitch_feedback: float = 0.0
+var _was_grounded: bool = false
+var _landing_reaction: float = 0.0
 
 func _ready() -> void:
     Engine.max_fps = 60
@@ -96,6 +100,13 @@ func _physics_process(delta: float) -> void:
     var front_grounded := front_ray.is_colliding()
     var rear_grounded := rear_ray.is_colliding()
     var grounded := front_grounded or rear_grounded
+    var longitudinal_acceleration := (forward_speed - _previous_forward_speed) / maxf(delta, 0.001)
+    _previous_forward_speed = forward_speed
+    _rider_pitch_feedback = lerpf(_rider_pitch_feedback, clampf(-longitudinal_acceleration * 0.0028, -0.105, 0.105), 1.0 - exp(-5.5 * delta))
+    if grounded and not _was_grounded:
+        _landing_reaction = clampf(bike.linear_velocity.length() * 0.006, 0.0, 0.12)
+    _landing_reaction = move_toward(_landing_reaction, 0.0, delta * 0.42)
+    _was_grounded = grounded
     if grounded:
         var ground_normal := Vector3.ZERO
         var normal_count := 0
@@ -180,7 +191,9 @@ func _apply_suspension(ray: RayCast3D) -> void:
     # Progressive spring rate resists bottoming on the new rollers and
     # tabletop landing without making the first part of travel too stiff.
     var progressive_rate := 1.0 + compression * 1.25
-    var spring_force := maxf(0.0, compression * suspension_strength * progressive_rate - damping)
+    var bump_stop_ratio := clampf((compression - 0.46) / 0.16, 0.0, 1.0)
+    var bump_stop_force := bump_stop_ratio * bump_stop_ratio * suspension_strength * 0.9
+    var spring_force := maxf(0.0, compression * suspension_strength * progressive_rate + bump_stop_force - damping)
     bike.apply_force(hit_normal * spring_force, hit_point - bike.global_position)
 
 func _path_point(t: float) -> Vector3:
@@ -658,7 +671,7 @@ func _update_rider_pose(lean: float, steer: float, forward_speed: float, delta: 
         return
     var speed_ratio := clampf(forward_speed / max_speed, 0.0, 1.0)
     var crouch := speed_ratio * 0.10
-    var pitch_target := -lean * 0.12 - crouch
+    var pitch_target := -lean * 0.12 - crouch + _rider_pitch_feedback + _landing_reaction
     var roll_target := -steer * 0.075
     rider_visual.rotation.x = lerp_angle(rider_visual.rotation.x, pitch_target, 1.0 - exp(-7.0 * delta))
     rider_visual.rotation.z = lerp_angle(rider_visual.rotation.z, roll_target, 1.0 - exp(-8.0 * delta))
