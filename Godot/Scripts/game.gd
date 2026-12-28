@@ -74,6 +74,7 @@ func _ready() -> void:
     _build_terrain()
     _build_track()
     _build_scenery()
+    _build_track_gates()
     _build_bike()
     _build_dust_effect()
     _build_tire_marks()
@@ -346,6 +347,15 @@ func _path_point(t: float) -> Vector3:
     var takeoff := exp(-pow((t - (jump_center - 0.026)) / 0.018, 2.0))
     var landing := exp(-pow((t - (jump_center + 0.018)) / 0.025, 2.0))
     y += 0.24 * takeoff - 0.10 * landing
+    # Two additional broad tabletop features create distinct rhythm sections.
+    # Their profiles are deliberately smooth so the generated road mesh and
+    # matching segment colliders remain continuous for the motorcycle.
+    var first_table := exp(-pow((t - 0.285) / 0.032, 2.0))
+    var first_landing := exp(-pow((t - 0.322) / 0.039, 2.0))
+    var second_table := exp(-pow((t - 0.825) / 0.030, 2.0))
+    var second_landing := exp(-pow((t - 0.860) / 0.037, 2.0))
+    y += 0.19 * first_table - 0.075 * first_landing
+    y += 0.22 * second_table - 0.085 * second_landing
     return Vector3(x, y, -t * track_length)
 
 func _path_tangent(t: float) -> Vector3:
@@ -600,6 +610,56 @@ func _add_road_edge_markers() -> void:
         var basis := Basis.from_euler(Vector3(rng.randf_range(-0.2, 0.2), rng.randf_range(-PI, PI), rng.randf_range(-0.2, 0.2))).scaled(scale)
         transforms.append(Transform3D(basis, center + right * lateral + Vector3.UP * 0.025))
     _add_multimesh(stone_mesh, transforms, marker_material, "TracksideLooseGravel")
+
+func _build_track_gates() -> void:
+    # Lightweight visual arches mark the start, three intermediate sectors,
+    # and the finish. They are decorative only and add no collision workload.
+    var post_mesh := CylinderMesh.new()
+    post_mesh.top_radius = 0.13
+    post_mesh.bottom_radius = 0.18
+    post_mesh.height = 3.25
+    post_mesh.radial_segments = 10
+    var beam_mesh := BoxMesh.new()
+    beam_mesh.size = Vector3(11.0, 0.26, 0.34)
+    var accent_mesh := BoxMesh.new()
+    accent_mesh.size = Vector3(0.18, 0.42, 0.40)
+    var post_material := _material(Color(0.075, 0.095, 0.105), 0.48, 0.62)
+    var accent_materials: Array[Material] = [
+        _emissive_material(Color(0.95, 0.55, 0.12), 1.15),
+        _emissive_material(Color(0.20, 0.72, 0.96), 0.9),
+        _emissive_material(Color(0.22, 0.82, 0.48), 0.9),
+        _emissive_material(Color(0.82, 0.34, 0.16), 0.9),
+        _emissive_material(Color(0.98, 0.82, 0.30), 1.4)
+    ]
+    var gate_progress: Array[float] = [-0.018, 0.25, 0.50, 0.75, 0.995]
+    var gate_names: Array[String] = ["START", "CHECKPOINT 1", "CHECKPOINT 2", "CHECKPOINT 3", "FINISH"]
+    for i in range(gate_progress.size()):
+        var t := gate_progress[i]
+        var center := _path_point(t)
+        var frame := _track_frame(t)
+        var accent: Material = accent_materials[i]
+        var gate := Node3D.new()
+        gate.name = "RaceGate_" + gate_names[i].replace(" ", "_")
+        add_child(gate)
+        for side in [-1.0, 1.0]:
+            var post := MeshInstance3D.new()
+            post.mesh = post_mesh
+            post.material_override = post_material
+            post.transform = Transform3D(frame, center + frame.x * side * 5.25 + frame.y * 1.63)
+            post.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+            gate.add_child(post)
+            var accent_band := MeshInstance3D.new()
+            accent_band.mesh = accent_mesh
+            accent_band.material_override = accent
+            accent_band.transform = Transform3D(frame, center + frame.x * side * 5.25 + frame.y * 2.65)
+            gate.add_child(accent_band)
+        var beam := MeshInstance3D.new()
+        beam.mesh = beam_mesh
+        beam.material_override = accent
+        beam.transform = Transform3D(frame, center + frame.y * 3.22)
+        beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+        gate.add_child(beam)
+
 
 func _build_scenery() -> void:
     var rng := RandomNumberGenerator.new()
