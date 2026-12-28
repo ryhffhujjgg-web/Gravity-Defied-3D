@@ -16,6 +16,14 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Copy existing game audio into Godot project
+        run: |
+          set -euo pipefail
+          test -d Assets/Audio
+          mkdir -p Godot/Audio
+          cp -a Assets/Audio/. Godot/Audio/
+          test -s "Godot/Audio/BikeSounds/BikeOnRoad.mp3"
+          test -s "Godot/Audio/AmbientSound/LikeTheSky(CanyonLevel).mp3"
       - name: Download CC0 PBR surface textures
         run: |
           set -euo pipefail

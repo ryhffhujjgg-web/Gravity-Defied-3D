@@ -67,6 +67,15 @@ var race_checkpoint_progress: float = -0.018
 var race_fall_count: int = 0
 var race_penalty_seconds: float = 0.0
 var race_checkpoint_label: Label
+var engine_audio: AudioStreamPlayer
+var wind_audio: AudioStreamPlayer
+var ambient_audio: AudioStreamPlayer
+var brake_audio: AudioStreamPlayer
+var fall_audio: AudioStreamPlayer
+var respawn_audio: AudioStreamPlayer
+var checkpoint_audio: AudioStreamPlayer
+var finish_audio: AudioStreamPlayer
+var _was_braking: bool = false
 
 func _ready() -> void:
     Engine.max_fps = 60
@@ -81,6 +90,7 @@ func _ready() -> void:
     _build_camera()
     _build_hud()
     _build_race_overlay()
+    _build_audio()
     _load_race_record()
     _build_touch_controls()
     DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
@@ -199,6 +209,8 @@ func _physics_process(delta: float) -> void:
     if race_state == "RUNNING" and progress_t >= race_checkpoint_progress + 0.245 and progress_t < 0.98:
         race_checkpoint_progress = minf(0.98, floorf(progress_t / 0.25) * 0.25)
         _update_checkpoint_label()
+        if is_instance_valid(checkpoint_audio):
+            checkpoint_audio.play()
     if _recovery_cooldown <= 0.0 and (bike.global_position.y < road_point.y - 3.0 or absf(bike.global_position.x - road_point.x) > ROAD_WIDTH * 1.25 + ROAD_SHOULDER):
         if race_state == "RUNNING":
             race_fall_count += 1
@@ -206,7 +218,11 @@ func _physics_process(delta: float) -> void:
             race_elapsed += 3.0
             _update_race_timer()
             _update_checkpoint_label()
+            if is_instance_valid(fall_audio):
+                fall_audio.play()
         _reset_bike(race_checkpoint_progress)
+        if is_instance_valid(respawn_audio):
+            respawn_audio.play()
         _recovery_cooldown = 1.0
 
     _update_wheel(front_ray, front_wheel, delta)
@@ -218,6 +234,7 @@ func _physics_process(delta: float) -> void:
         front_wheel.rotation.y = lerpf(front_wheel.rotation.y, steer * 0.30, 1.0 - exp(-10.0 * delta))
     _update_rider_pose(lean, steer, forward_speed, delta)
     _update_camera(delta)
+    _update_audio(throttle, brake, forward_speed, delta)
 
     _distance_travelled += bike.global_position.distance_to(_last_bike_position)
     _last_bike_position = bike.global_position
@@ -422,10 +439,8 @@ func _build_environment() -> void:
     environment.adjustment_enabled = true
     environment.adjustment_contrast = 1.08
     environment.adjustment_saturation = 1.12
-    environment.glow_enabled = true
-    environment.glow_intensity = 0.34
-    environment.glow_strength = 0.72
-    environment.glow_bloom = 0.08
+    # Full-screen glow is disabled for steadier mobile frame pacing.
+    environment.glow_enabled = false
     world.environment = environment
     add_child(world)
 
@@ -435,7 +450,7 @@ func _build_environment() -> void:
     sun.light_color = Color(1.0, 0.84, 0.66)
     sun.light_energy = 1.45
     sun.shadow_enabled = true
-    sun.directional_shadow_max_distance = 145.0
+    sun.directional_shadow_max_distance = 90.0
     sun.directional_shadow_fade_start = 0.82
     sun.shadow_bias = 0.035
     sun.shadow_normal_bias = 1.1
@@ -678,7 +693,7 @@ func _build_scenery() -> void:
 
     var trunk_transforms: Array[Transform3D] = []
     var canopy_transforms: Array[Transform3D] = []
-    for i in range(92):
+    for i in range(72):
         var t := rng.randf_range(-0.01, 1.08)
         var center := _path_point(t)
         var side := -1.0 if i % 2 == 0 else 1.0
@@ -700,7 +715,7 @@ func _build_scenery() -> void:
     rock_mesh.radial_segments = 9
     rock_mesh.rings = 5
     var rock_transforms: Array[Transform3D] = []
-    for i in range(270):
+    for i in range(190):
         var t := rng.randf_range(-0.01, 1.08)
         var center := _path_point(t)
         var side := -1.0 if rng.randf() < 0.5 else 1.0
@@ -724,7 +739,7 @@ func _build_scenery() -> void:
     grass_mesh.height = 0.28
     grass_mesh.radial_segments = 4
     var grass_transforms: Array[Transform3D] = []
-    for i in range(1850):
+    for i in range(1100):
         var x := rng.randf_range(-86.0, 86.0)
         var z := rng.randf_range(-track_length * 1.08, 12.0)
         var path_x := _path_x_at_z(z)
@@ -798,7 +813,7 @@ func _add_multimesh(mesh: Mesh, transforms: Array[Transform3D], material: Materi
     instance.name = node_name
     instance.multimesh = multi
     instance.material_override = material
-    instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+    instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
     add_child(instance)
 
 func _build_rider() -> void:
@@ -1379,7 +1394,7 @@ func _build_dust_effect() -> void:
     # particles stay in world space, leaving a short dust trail behind the bike.
     rear_dust_particles = GPUParticles3D.new()
     rear_dust_particles.name = "RearWheelDust"
-    rear_dust_particles.amount = 36
+    rear_dust_particles.amount = 20
     rear_dust_particles.lifetime = 0.72
     rear_dust_particles.explosiveness = 0.0
     rear_dust_particles.randomness = 0.68
@@ -1460,10 +1475,10 @@ func _update_tire_marks(delta: float, brake: float, rear_grounded: bool, forward
     var contact := rear_ray.get_collision_point() + normal * 0.014
     tire_mark_points.append(contact)
     tire_mark_sides.append(side * 0.105)
-    while tire_mark_points.size() > 110:
+    while tire_mark_points.size() > 64:
         tire_mark_points.pop_front()
         tire_mark_sides.pop_front()
-    tire_mark_timer = 0.105
+    tire_mark_timer = 0.22
     _rebuild_tire_mark_mesh()
 
 
@@ -1490,6 +1505,47 @@ func _rebuild_tire_mark_mesh() -> void:
     surface.generate_normals()
     tire_mark_mesh.mesh = surface.commit()
 
+
+
+func _build_audio() -> void:
+    ambient_audio = _make_audio_player("AmbientMusic", "res://Audio/AmbientSound/LikeTheSky(CanyonLevel).mp3", -19.0, true)
+    engine_audio = _make_audio_player("MotorcycleEngine", "res://Audio/BikeSounds/BikeOnRoad.mp3", -24.0, true)
+    wind_audio = _make_audio_player("RidingWind", "res://Audio/BikeSounds/BikeFlyWind.mp3", -32.0, true)
+    brake_audio = _make_audio_player("BrakeEffect", "res://Audio/BikeSounds/BikeBrake.mp3", -7.0, false)
+    fall_audio = _make_audio_player("FallEffect", "res://Audio/BikeSounds/BikeFall.mp3", -5.0, false)
+    respawn_audio = _make_audio_player("RespawnEffect", "res://Audio/BikeSounds/PlayerRespawn.mp3", -8.0, false)
+    checkpoint_audio = _make_audio_player("CheckpointEffect", "res://Audio/Effects/CheckpointActivated.mp3", -6.0, false)
+    finish_audio = _make_audio_player("FinishEffect", "res://Audio/Effects/LevelWin.mp3", -5.0, false)
+    if is_instance_valid(ambient_audio):
+        ambient_audio.play()
+    if is_instance_valid(engine_audio):
+        engine_audio.play()
+    if is_instance_valid(wind_audio):
+        wind_audio.play()
+
+func _make_audio_player(player_name: String, resource_path: String, volume: float, looped: bool) -> AudioStreamPlayer:
+    if not ResourceLoader.exists(resource_path):
+        push_warning("Audio resource is missing: " + resource_path)
+        return null
+    var player := AudioStreamPlayer.new()
+    player.name = player_name
+    player.stream = load(resource_path)
+    player.volume_db = volume
+    if player.stream is AudioStreamMP3:
+        (player.stream as AudioStreamMP3).loop = looped
+    add_child(player)
+    return player
+
+func _update_audio(throttle: float, brake: float, forward_speed: float, delta: float) -> void:
+    var speed_ratio := clampf(absf(forward_speed) / maxf(max_speed, 1.0), 0.0, 1.0)
+    if is_instance_valid(engine_audio):
+        engine_audio.pitch_scale = lerpf(0.78, 1.42, clampf(speed_ratio * 0.72 + throttle * 0.28, 0.0, 1.0))
+        engine_audio.volume_db = lerpf(-23.0, -8.0, clampf(speed_ratio * 0.82 + throttle * 0.18, 0.0, 1.0))
+    if is_instance_valid(wind_audio):
+        wind_audio.volume_db = lerpf(-36.0, -13.0, speed_ratio)
+    if brake > 0.28 and not _was_braking and absf(forward_speed) > 2.0 and is_instance_valid(brake_audio):
+        brake_audio.play()
+    _was_braking = brake > 0.28
 
 func _build_hud() -> void:
     var layer := CanvasLayer.new()
@@ -1660,6 +1716,8 @@ func _finish_race() -> void:
     if race_fall_count > 0:
         race_status_label.text = "%d FALLS  /  +%d SEC PENALTY" % [race_fall_count, int(race_penalty_seconds)]
     race_action_button.text = "RACE AGAIN"
+    if is_instance_valid(finish_audio):
+        finish_audio.play()
     race_overlay.visible = true
 
 func _load_race_record() -> void:
