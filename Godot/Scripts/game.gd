@@ -1553,6 +1553,9 @@ func _start_race() -> void:
     race_state = "RUNNING"
     race_elapsed = 0.0
     _distance_travelled = 0.0
+    # Every attempt begins at the actual start gate, including retries after
+    # finishing; never inherit the previous run's track position.
+    bike.global_position = _path_point(-0.018) + Vector3.UP * 1.08
     _reset_bike()
     race_overlay.visible = false
     if is_instance_valid(race_timer_label):
