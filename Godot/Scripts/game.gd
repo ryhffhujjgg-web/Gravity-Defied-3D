@@ -26,9 +26,9 @@ var front_wheel: Node3D
 var rear_wheel: Node3D
 var held_actions: Dictionary = {}
 var touch_buttons: Array[Button] = []
-var road_material: ShaderMaterial
-var terrain_material: ShaderMaterial
-var rock_material: ShaderMaterial
+var road_material: Material
+var terrain_material: Material
+var rock_material: Material
 var _camera_velocity := Vector3.ZERO
 var _distance_travelled := 0.0
 var _last_bike_position := Vector3.ZERO
@@ -192,8 +192,39 @@ func _make_shader_material(shader_path: String, base_color: Color) -> ShaderMate
     material.set_shader_parameter("base_color", Vector3(base_color.r, base_color.g, base_color.b))
     return material
 
+func _make_pbr_material(asset_name: String, repeat_x: float, repeat_y: float, triplanar: bool, fallback_shader: String, fallback_color: Color) -> Material:
+    var root := "res://Textures/" + asset_name
+    var albedo_path := root + "_diff_2k.jpg"
+    if not ResourceLoader.exists(albedo_path):
+        return _make_shader_material(fallback_shader, fallback_color)
+
+    var material := StandardMaterial3D.new()
+    material.albedo_texture = load(albedo_path)
+    material.roughness = 0.9
+    material.metallic = 0.0
+    material.uv1_scale = Vector3(repeat_x, repeat_y, 1.0)
+    material.uv1_triplanar = triplanar
+
+    var normal_path := root + "_nor_gl_2k.jpg"
+    if ResourceLoader.exists(normal_path):
+        material.normal_enabled = true
+        material.normal_texture = load(normal_path)
+        material.normal_scale = 0.88
+
+    var roughness_path := root + "_rough_2k.png"
+    if ResourceLoader.exists(roughness_path):
+        material.roughness_texture = load(roughness_path)
+
+    var ao_path := root + "_ao_2k.jpg"
+    if ResourceLoader.exists(ao_path):
+        material.ao_enabled = true
+        material.ao_texture = load(ao_path)
+        material.ao_light_affect = 0.25
+
+    return material
+
 func _build_terrain() -> void:
-    terrain_material = _make_shader_material("res://Shaders/rock_surface.gdshader", Color(0.28, 0.34, 0.32))
+    terrain_material = _make_pbr_material("forest_ground_04", 1.0, 1.0, true, "res://Shaders/rock_surface.gdshader", Color(0.28, 0.34, 0.32))
     var st := SurfaceTool.new()
     st.begin(Mesh.PRIMITIVE_TRIANGLES)
     var x_min := -92.0
@@ -214,12 +245,12 @@ func _build_terrain() -> void:
             var b := Vector3(x1, _terrain_height(x1, z0), z0)
             var c := Vector3(x0, _terrain_height(x0, z1), z1)
             var d := Vector3(x1, _terrain_height(x1, z1), z1)
-            st.set_uv(Vector2(fx0 * 8.0, fz0 * 12.0)); st.add_vertex(a)
-            st.set_uv(Vector2(fx1 * 8.0, fz0 * 12.0)); st.add_vertex(b)
-            st.set_uv(Vector2(fx0 * 8.0, fz1 * 12.0)); st.add_vertex(c)
-            st.set_uv(Vector2(fx1 * 8.0, fz0 * 12.0)); st.add_vertex(b)
-            st.set_uv(Vector2(fx1 * 8.0, fz1 * 12.0)); st.add_vertex(d)
-            st.set_uv(Vector2(fx0 * 8.0, fz1 * 12.0)); st.add_vertex(c)
+            st.set_uv(Vector2(fx0 * 48.0, fz0 * 64.0)); st.add_vertex(a)
+            st.set_uv(Vector2(fx1 * 48.0, fz0 * 64.0)); st.add_vertex(b)
+            st.set_uv(Vector2(fx0 * 48.0, fz1 * 64.0)); st.add_vertex(c)
+            st.set_uv(Vector2(fx1 * 48.0, fz0 * 64.0)); st.add_vertex(b)
+            st.set_uv(Vector2(fx1 * 48.0, fz1 * 64.0)); st.add_vertex(d)
+            st.set_uv(Vector2(fx0 * 48.0, fz1 * 64.0)); st.add_vertex(c)
     st.generate_normals()
     var terrain_mesh := st.commit()
     var terrain_body := StaticBody3D.new()
@@ -235,8 +266,7 @@ func _build_terrain() -> void:
     terrain_body.add_child(terrain_collision)
 
 func _build_track() -> void:
-    road_material = ShaderMaterial.new()
-    road_material.shader = load("res://Shaders/dirt_surface.gdshader") as Shader
+    road_material = _make_pbr_material("gravel_road", 6.0, 1.0, false, "res://Shaders/dirt_surface.gdshader", Color(0.48, 0.31, 0.16))
     var st := SurfaceTool.new()
     st.begin(Mesh.PRIMITIVE_TRIANGLES)
     var t_start := -0.035

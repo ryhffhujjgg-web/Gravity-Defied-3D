@@ -16,6 +16,20 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Download CC0 PBR surface textures
+        run: |
+          set -euo pipefail
+          mkdir -p Godot/Textures
+          curl -L --fail --retry 3 -o Godot/Textures/gravel_road_diff_2k.jpg https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/gravel_road/gravel_road_diff_2k.jpg
+          curl -L --fail --retry 3 -o Godot/Textures/gravel_road_nor_gl_2k.jpg https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/gravel_road/gravel_road_nor_gl_2k.jpg
+          curl -L --fail --retry 3 -o Godot/Textures/gravel_road_rough_2k.png https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/gravel_road/gravel_road_rough_2k.png
+          curl -L --fail --retry 3 -o Godot/Textures/gravel_road_ao_2k.jpg https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/gravel_road/gravel_road_ao_2k.jpg
+          curl -L --fail --retry 3 -o Godot/Textures/forest_ground_04_diff_2k.jpg https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/forest_ground_04/forest_ground_04_diff_2k.jpg
+          curl -L --fail --retry 3 -o Godot/Textures/forest_ground_04_nor_gl_2k.jpg https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/forest_ground_04/forest_ground_04_nor_gl_2k.jpg
+          curl -L --fail --retry 3 -o Godot/Textures/forest_ground_04_rough_2k.png https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/forest_ground_04/forest_ground_04_rough_2k.png
+          curl -L --fail --retry 3 -o Godot/Textures/forest_ground_04_ao_2k.jpg https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/forest_ground_04/forest_ground_04_ao_2k.jpg
+          test -s Godot/Textures/gravel_road_diff_2k.jpg
+          test -s Godot/Textures/forest_ground_04_diff_2k.jpg
       - name: Download Godot 4.4.1
         run: |
           curl -L --fail --retry 3 -o godot.zip https://github.com/godotengine/godot/releases/download/4.4.1-stable/Godot_v4.4.1-stable_linux.x86_64.zip
@@ -31,6 +45,20 @@ jobs:
     needs: validate
     steps:
       - uses: actions/checkout@v4
+      - name: Download CC0 PBR surface textures
+        run: |
+          set -euo pipefail
+          mkdir -p Godot/Textures
+          curl -L --fail --retry 3 -o Godot/Textures/gravel_road_diff_2k.jpg https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/gravel_road/gravel_road_diff_2k.jpg
+          curl -L --fail --retry 3 -o Godot/Textures/gravel_road_nor_gl_2k.jpg https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/gravel_road/gravel_road_nor_gl_2k.jpg
+          curl -L --fail --retry 3 -o Godot/Textures/gravel_road_rough_2k.png https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/gravel_road/gravel_road_rough_2k.png
+          curl -L --fail --retry 3 -o Godot/Textures/gravel_road_ao_2k.jpg https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/gravel_road/gravel_road_ao_2k.jpg
+          curl -L --fail --retry 3 -o Godot/Textures/forest_ground_04_diff_2k.jpg https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/forest_ground_04/forest_ground_04_diff_2k.jpg
+          curl -L --fail --retry 3 -o Godot/Textures/forest_ground_04_nor_gl_2k.jpg https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/forest_ground_04/forest_ground_04_nor_gl_2k.jpg
+          curl -L --fail --retry 3 -o Godot/Textures/forest_ground_04_rough_2k.png https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/forest_ground_04/forest_ground_04_rough_2k.png
+          curl -L --fail --retry 3 -o Godot/Textures/forest_ground_04_ao_2k.jpg https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/forest_ground_04/forest_ground_04_ao_2k.jpg
+          test -s Godot/Textures/gravel_road_diff_2k.jpg
+          test -s Godot/Textures/forest_ground_04_diff_2k.jpg
       - name: Set up Java 17
         uses: actions/setup-java@v4
         with:
