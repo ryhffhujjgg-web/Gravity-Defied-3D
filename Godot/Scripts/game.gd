@@ -167,12 +167,27 @@ func _apply_suspension(ray: RayCast3D) -> void:
     var local_point := bike.to_local(hit_point)
     var point_velocity: Vector3 = bike.get_velocity_at_local_position(local_point)
     var damping := point_velocity.dot(hit_normal) * suspension_damping
-    var spring_force := maxf(0.0, compression * suspension_strength - damping)
+    # Progressive spring rate resists bottoming on the new rollers and
+    # tabletop landing without making the first part of travel too stiff.
+    var progressive_rate := 1.0 + compression * 1.25
+    var spring_force := maxf(0.0, compression * suspension_strength * progressive_rate - damping)
     bike.apply_force(hit_normal * spring_force, hit_point - bike.global_position)
 
 func _path_point(t: float) -> Vector3:
     var x := sin(t * PI * 2.15) * 5.8 + sin(t * PI * 6.4) * 1.35 + sin(t * PI * 11.0) * 0.45
     var y := 0.92 + sin(t * PI * 3.1) * 1.1 + sin(t * PI * 8.6) * 0.34 + t * 0.55
+    # Long, low-amplitude motocross rollers. Because they are part of the
+    # centreline, the road mesh, banking frame, reset point and segment
+    # colliders all inherit exactly the same elevation profile.
+    var roller_envelope := 0.72 + 0.28 * sin(PI * clampf(t, 0.0, 1.0))
+    y += roller_envelope * (sin(t * PI * 18.0 + 0.35) * 0.105 + sin(t * PI * 34.0) * 0.032)
+    # A shallow tabletop-style rise and landing, spread over a long distance
+    # to avoid a sharp collision edge or an abrupt suspension impulse.
+    var jump_center := 0.62
+    var jump_distance := absf(t - jump_center)
+    var takeoff := exp(-pow((t - (jump_center - 0.026)) / 0.018, 2.0))
+    var landing := exp(-pow((t - (jump_center + 0.018)) / 0.025, 2.0))
+    y += 0.24 * takeoff - 0.10 * landing
     return Vector3(x, y, -t * track_length)
 
 func _path_tangent(t: float) -> Vector3:
