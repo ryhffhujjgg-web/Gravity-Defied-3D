@@ -198,13 +198,24 @@ func _apply_suspension(ray: RayCast3D) -> void:
         return
     var local_point := bike.to_local(hit_point)
     var point_velocity: Vector3 = bike.get_velocity_at_local_position(local_point)
-    var damping := point_velocity.dot(hit_normal) * suspension_damping
-    # Progressive spring rate resists bottoming on the new rollers and
-    # tabletop landing without making the first part of travel too stiff.
+    var normal_velocity := point_velocity.dot(hit_normal)
+    var compression_speed := maxf(0.0, -normal_velocity)
+    var rebound_speed := maxf(0.0, normal_velocity)
+
+    # Compression damping rises deeper into the stroke and during fast impacts.
+    # Rebound damping is softer, allowing the wheel to extend after a landing
+    # instead of kicking the chassis back into the air.
+    var compression_damping := suspension_damping * (1.0 + compression * 1.6)
+    compression_damping *= 1.0 + minf(compression_speed / 8.0, 1.5) * 0.45
+    var rebound_damping := suspension_damping * 0.72 * (1.0 + compression * 0.8)
+    var damping_force := -compression_speed * compression_damping + rebound_speed * rebound_damping
+
+    # Progressive spring rate and a quadratic bump stop protect the final
+    # part of travel without making the initial suspension stroke harsh.
     var progressive_rate := 1.0 + compression * 1.25
     var bump_stop_ratio := clampf((compression - 0.46) / 0.16, 0.0, 1.0)
     var bump_stop_force := bump_stop_ratio * bump_stop_ratio * suspension_strength * 0.9
-    var spring_force := maxf(0.0, compression * suspension_strength * progressive_rate + bump_stop_force - damping)
+    var spring_force := maxf(0.0, compression * suspension_strength * progressive_rate + bump_stop_force - damping_force)
     bike.apply_force(hit_normal * spring_force, hit_point - bike.global_position)
 
 func _path_point(t: float) -> Vector3:
