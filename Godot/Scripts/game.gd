@@ -266,12 +266,18 @@ func _apply_tire_grip(ray: RayCast3D, normal_load: float, grip_scale: float, bra
     var point_velocity: Vector3 = bike.get_velocity_at_local_position(local_point)
 
     # Resolve both tire axes onto the actual contact plane.
+    # Steer the complete tire frame, not just its lateral axis. Rotating
+    # both directions around the contact normal keeps the wheel plane coherent
+    # on banked terrain and prevents braking from acting along a mismatched axis.
     var lateral_axis := bike.global_transform.basis.x
+    var longitudinal_axis := -bike.global_transform.basis.z
     if absf(steering_angle) > 0.0001:
         lateral_axis = lateral_axis.rotated(hit_normal, steering_angle)
+        longitudinal_axis = longitudinal_axis.rotated(hit_normal, steering_angle)
     lateral_axis = (lateral_axis - hit_normal * lateral_axis.dot(hit_normal)).normalized()
-    var longitudinal_axis := -bike.global_transform.basis.z
     longitudinal_axis = (longitudinal_axis - hit_normal * longitudinal_axis.dot(hit_normal)).normalized()
+    # Remove numerical skew after projection onto sloped or banked surfaces.
+    longitudinal_axis = (longitudinal_axis - lateral_axis * longitudinal_axis.dot(lateral_axis)).normalized()
     if lateral_axis.length_squared() < 0.5 or longitudinal_axis.length_squared() < 0.5:
         return
 
