@@ -41,6 +41,7 @@ var touch_buttons: Array[Button] = []
 var road_material: Material
 var terrain_material: Material
 var rock_material: Material
+var rear_dust_particles: GPUParticles3D
 var _camera_velocity := Vector3.ZERO
 var _distance_travelled := 0.0
 var _last_bike_position := Vector3.ZERO
@@ -53,6 +54,7 @@ func _ready() -> void:
     _build_track()
     _build_scenery()
     _build_bike()
+    _build_dust_effect()
     _build_camera()
     _build_hud()
     _build_touch_controls()
@@ -123,6 +125,7 @@ func _physics_process(delta: float) -> void:
 
     _update_wheel(front_ray, front_wheel, delta)
     _update_wheel(rear_ray, rear_wheel, delta)
+    _update_dust_effect(throttle, rear_grounded, forward_speed)
     _update_suspension_visuals()
     if is_instance_valid(front_wheel):
         front_wheel.rotation.y = lerpf(front_wheel.rotation.y, steer * 0.30, 1.0 - exp(-10.0 * delta))
@@ -184,7 +187,6 @@ func _path_point(t: float) -> Vector3:
     # A shallow tabletop-style rise and landing, spread over a long distance
     # to avoid a sharp collision edge or an abrupt suspension impulse.
     var jump_center := 0.62
-    var jump_distance := absf(t - jump_center)
     var takeoff := exp(-pow((t - (jump_center - 0.026)) / 0.018, 2.0))
     var landing := exp(-pow((t - (jump_center + 0.018)) / 0.025, 2.0))
     y += 0.24 * takeoff - 0.10 * landing
@@ -1155,6 +1157,59 @@ func _update_wheel(ray: RayCast3D, wheel: Node3D, delta: float) -> void:
         wheel.position.y = move_toward(wheel.position.y, -0.52, delta * 2.0)
     var forward_speed := bike.linear_velocity.dot(-bike.global_transform.basis.z)
     wheel.rotate_object_local(Vector3.RIGHT, forward_speed * delta / WHEEL_RADIUS)
+
+func _build_dust_effect() -> void:
+    # A single low-cost GPU emitter follows the rear contact patch. Existing
+    # particles stay in world space, leaving a short dust trail behind the bike.
+    rear_dust_particles = GPUParticles3D.new()
+    rear_dust_particles.name = "RearWheelDust"
+    rear_dust_particles.amount = 36
+    rear_dust_particles.lifetime = 0.72
+    rear_dust_particles.explosiveness = 0.0
+    rear_dust_particles.randomness = 0.68
+    rear_dust_particles.local_coords = false
+    rear_dust_particles.emitting = false
+    rear_dust_particles.visibility_aabb = AABB(Vector3(-3.0, -2.0, -5.0), Vector3(6.0, 5.0, 10.0))
+
+    var particle_process := ParticleProcessMaterial.new()
+    particle_process.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_SPHERE
+    particle_process.emission_sphere_radius = 0.16
+    particle_process.direction = Vector3(0.0, 0.38, 1.0)
+    particle_process.spread = 34.0
+    particle_process.initial_velocity_min = 1.2
+    particle_process.initial_velocity_max = 3.8
+    particle_process.gravity = Vector3(0.0, -2.1, 0.0)
+    particle_process.damping_min = 0.4
+    particle_process.damping_max = 1.3
+    particle_process.scale_min = 0.10
+    particle_process.scale_max = 0.27
+    particle_process.color = Color(0.58, 0.48, 0.36, 0.32)
+    rear_dust_particles.process_material = particle_process
+
+    var dust_quad := QuadMesh.new()
+    dust_quad.size = Vector2(0.34, 0.34)
+    var dust_material := StandardMaterial3D.new()
+    dust_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+    dust_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+    dust_material.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+    dust_material.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+    dust_material.albedo_color = Color(0.62, 0.53, 0.42, 0.34)
+    dust_quad.material = dust_material
+    rear_dust_particles.draw_pass_1 = dust_quad
+    add_child(rear_dust_particles)
+
+
+func _update_dust_effect(throttle: float, rear_grounded: bool, forward_speed: float) -> void:
+    if not is_instance_valid(rear_dust_particles) or not is_instance_valid(rear_wheel):
+        return
+    var lateral_speed := absf(bike.linear_velocity.dot(bike.global_transform.basis.x))
+    var wheel_slip := lateral_speed > 2.0
+    var accelerating := throttle > 0.08
+    rear_dust_particles.emitting = rear_grounded and forward_speed > 3.2 and (accelerating or wheel_slip)
+    var wheel_world := rear_wheel.global_position
+    var emitter_position := wheel_world + bike.global_transform.basis.z * 0.16 + Vector3.DOWN * 0.12
+    rear_dust_particles.global_transform = Transform3D(bike.global_transform.basis, emitter_position)
+
 
 func _build_hud() -> void:
     var layer := CanvasLayer.new()
