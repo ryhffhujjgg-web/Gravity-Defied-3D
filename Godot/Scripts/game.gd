@@ -217,6 +217,10 @@ func _physics_process(delta: float) -> void:
     _recovery_cooldown = maxf(0.0, _recovery_cooldown - delta)
     var progress_t := clampf(-bike.global_position.z / track_length, -0.035, 1.06)
     var road_point := _path_point(progress_t)
+    var road_frame := _track_frame(progress_t)
+    var bike_from_road := bike.global_position - road_point
+    var lateral_offset := bike_from_road.dot(road_frame.x)
+    var vertical_offset := bike_from_road.dot(road_frame.y)
     if race_state == "RUNNING":
         var checkpoint_advanced := false
         for checkpoint_target in CHECKPOINT_TARGETS:
@@ -227,7 +231,9 @@ func _physics_process(delta: float) -> void:
             _update_checkpoint_label()
             if is_instance_valid(checkpoint_audio):
                 checkpoint_audio.play()
-    if _recovery_cooldown <= 0.0 and (bike.global_position.y < road_point.y - 3.0 or absf(bike.global_position.x - road_point.x) > ROAD_WIDTH * 1.25 + ROAD_SHOULDER):
+    # Measure recovery against the local road frame. World X is not the
+    # track's lateral axis on bends, and world Y is not the banked road normal.
+    if _recovery_cooldown <= 0.0 and (vertical_offset < -3.0 or absf(lateral_offset) > ROAD_WIDTH * 1.25 + ROAD_SHOULDER):
         if race_state == "RUNNING":
             race_fall_count += 1
             race_penalty_seconds += 3.0
@@ -254,7 +260,7 @@ func _physics_process(delta: float) -> void:
 
     _distance_travelled += bike.global_position.distance_to(_last_bike_position)
     _last_bike_position = bike.global_position
-    if race_state == "RUNNING" and progress_t >= 0.995 and absf(bike.global_position.x - road_point.x) <= ROAD_WIDTH * 0.5 + 1.0 and bike.global_position.y >= road_point.y - 0.8:
+    if race_state == "RUNNING" and progress_t >= 0.995 and absf(lateral_offset) <= ROAD_WIDTH * 0.5 + 1.0 and vertical_offset >= -0.8:
         _finish_race()
     if is_instance_valid(speed_label):
         speed_label.text = "%03d  KM/H" % int(speed * 3.6)
@@ -1764,7 +1770,10 @@ func _update_race_timer() -> void:
 
 func _update_checkpoint_label() -> void:
     if is_instance_valid(race_checkpoint_label):
-        var checkpoint_number := clampi(int(floor((race_checkpoint_progress + 0.018) / 0.25)), 0, 4)
+        var checkpoint_number := 0
+        for checkpoint_target in CHECKPOINT_TARGETS:
+            if race_checkpoint_progress >= checkpoint_target - 0.001:
+                checkpoint_number += 1
         race_checkpoint_label.text = "CHECKPOINT  %d/4   FALLS  %d   PENALTY  +%dS" % [checkpoint_number, race_fall_count, int(race_penalty_seconds)]
 
 func _format_race_time(seconds: float) -> String:
