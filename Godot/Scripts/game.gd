@@ -15,6 +15,7 @@ const TERRAIN_X_SEGMENTS: int = 92
 const TERRAIN_Z_SEGMENTS: int = 132
 const TRACK_SEGMENTS: int = 250
 const TRACK_ACROSS_SEGMENTS: int = 10
+const CHECKPOINT_TARGETS := [0.25, 0.50, 0.75, 0.98]
 
 var bike: RigidBody3D
 var camera: Camera3D
@@ -216,11 +217,16 @@ func _physics_process(delta: float) -> void:
     _recovery_cooldown = maxf(0.0, _recovery_cooldown - delta)
     var progress_t := clampf(-bike.global_position.z / track_length, -0.035, 1.06)
     var road_point := _path_point(progress_t)
-    if race_state == "RUNNING" and progress_t >= race_checkpoint_progress + 0.245 and progress_t < 0.98:
-        race_checkpoint_progress = minf(0.98, floorf(progress_t / 0.25) * 0.25)
-        _update_checkpoint_label()
-        if is_instance_valid(checkpoint_audio):
-            checkpoint_audio.play()
+    if race_state == "RUNNING":
+        var checkpoint_advanced := false
+        for checkpoint_target in CHECKPOINT_TARGETS:
+            if checkpoint_target > race_checkpoint_progress + 0.001 and progress_t >= checkpoint_target:
+                race_checkpoint_progress = checkpoint_target
+                checkpoint_advanced = true
+        if checkpoint_advanced:
+            _update_checkpoint_label()
+            if is_instance_valid(checkpoint_audio):
+                checkpoint_audio.play()
     if _recovery_cooldown <= 0.0 and (bike.global_position.y < road_point.y - 3.0 or absf(bike.global_position.x - road_point.x) > ROAD_WIDTH * 1.25 + ROAD_SHOULDER):
         if race_state == "RUNNING":
             race_fall_count += 1
