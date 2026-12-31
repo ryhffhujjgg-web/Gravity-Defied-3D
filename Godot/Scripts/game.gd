@@ -98,6 +98,20 @@ func _ready() -> void:
     _build_touch_controls()
     DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
 
+func _notification(what: int) -> void:
+    # Android can interrupt a held touch when the app loses focus or the
+    # notification shade/another app takes over. Never leave throttle,
+    # brake, steering or lean latched after returning to the game.
+    if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_WM_WINDOW_FOCUS_OUT:
+        for action in held_actions.keys():
+            Input.action_release(str(action))
+        held_actions.clear()
+        _steering_input = 0.0
+        _steering_angle_current = 0.0
+        for button in touch_buttons:
+            if is_instance_valid(button):
+                button.set_pressed_no_signal(false)
+
 func _exit_tree() -> void:
     for action in held_actions.keys():
         Input.action_release(str(action))
