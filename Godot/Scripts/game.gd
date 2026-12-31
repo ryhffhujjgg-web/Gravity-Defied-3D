@@ -227,8 +227,11 @@ func _physics_process(delta: float) -> void:
         var roll_spin := bike.angular_velocity.dot(air_forward)
         bike.apply_torque(-air_right * pitch_spin * 52.0 - air_forward * roll_spin * 44.0)
 
-    if absf(lean) > 0.01:
-        bike.apply_torque(bike.global_transform.basis.x * lean * 115.0)
+    # Grounded pitch input is deliberately weaker than airborne control.
+    # Keep the same sign convention in both states: forward lean pitches the
+    # nose down, while airborne input retains enough authority for jump setup.
+    if grounded and absf(lean) > 0.01:
+        bike.apply_torque(-bike.global_transform.basis.x * lean * 115.0)
 
     _recovery_cooldown = maxf(0.0, _recovery_cooldown - delta)
     var progress_t := clampf(-bike.global_position.z / track_length, -0.035, 1.06)
