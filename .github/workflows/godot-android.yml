@@ -1,0 +1,159 @@
+name: Godot validation and Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [godot-android-port]
+    paths:
+      - "Godot/**"
+      - "Assets/Audio/**"
+      - ".github/workflows/godot-android.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Copy existing game audio into Godot project
+        run: |
+          set -euo pipefail
+          test -d Assets/Audio
+          mkdir -p Godot/Audio
+          cp -a Assets/Audio/. Godot/Audio/
+          test -s "Godot/Audio/BikeSounds/BikeOnRoad.mp3"
+          test -s "Godot/Audio/AmbientSound/LikeTheSky(CanyonLevel).mp3"
+      - name: Download CC0 PBR surface textures
+        run: |
+          set -euo pipefail
+          mkdir -p Godot/Textures
+          curl -L --fail --retry 3 -o Godot/Textures/gravel_road_diff_2k.jpg https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/gravel_road/gravel_road_diff_2k.jpg
+          curl -L --fail --retry 3 -o Godot/Textures/gravel_road_nor_gl_2k.jpg https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/gravel_road/gravel_road_nor_gl_2k.jpg
+          curl -L --fail --retry 3 -o Godot/Textures/gravel_road_rough_2k.png https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/gravel_road/gravel_road_rough_2k.png
+          curl -L --fail --retry 3 -o Godot/Textures/gravel_road_ao_2k.jpg https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/gravel_road/gravel_road_ao_2k.jpg
+          curl -L --fail --retry 3 -o Godot/Textures/forest_ground_04_diff_2k.jpg https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/forest_ground_04/forest_ground_04_diff_2k.jpg
+          curl -L --fail --retry 3 -o Godot/Textures/forest_ground_04_nor_gl_2k.jpg https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/forest_ground_04/forest_ground_04_nor_gl_2k.jpg
+          curl -L --fail --retry 3 -o Godot/Textures/forest_ground_04_rough_2k.png https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/forest_ground_04/forest_ground_04_rough_2k.png
+          curl -L --fail --retry 3 -o Godot/Textures/forest_ground_04_ao_2k.jpg https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/forest_ground_04/forest_ground_04_ao_2k.jpg
+          test -s Godot/Textures/gravel_road_diff_2k.jpg
+          test -s Godot/Textures/forest_ground_04_diff_2k.jpg
+      - name: Download Godot 4.4.1
+        run: |
+          curl -L --fail --retry 3 -o godot.zip https://github.com/godotengine/godot/releases/download/4.4.1-stable/Godot_v4.4.1-stable_linux.x86_64.zip
+          unzip godot.zip -d godot-bin
+          chmod +x godot-bin/Godot_v4.4.1-stable_linux.x86_64
+      - name: Import project and parse scripts
+        run: ./godot-bin/Godot_v4.4.1-stable_linux.x86_64 --headless --editor --path Godot --quit
+      - name: Run project headlessly
+        run: ./godot-bin/Godot_v4.4.1-stable_linux.x86_64 --headless --path Godot --quit-after 3
+
+  android-apk:
+    runs-on: ubuntu-latest
+    needs: validate
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download CC0 motocross motorcycle model
+        run: |
+          set -euo pipefail
+          mkdir -p Godot/Assets
+          if curl -fL --retry 3 --connect-timeout 20 -o Godot/Assets/dirt_motorcycle.glb "https://www.innerscene.com/api/library/dirt-motorcycle-0a9c8589/download"; then
+            test -s Godot/Assets/dirt_motorcycle.glb
+            echo "Downloaded CC0 motocross motorcycle model."
+          else
+            rm -f Godot/Assets/dirt_motorcycle.glb
+            echo "Model download unavailable; procedural bike fallback will be used."
+          fi
+      - name: Copy existing game audio into Godot project
+        run: |
+          set -euo pipefail
+          test -d Assets/Audio
+          mkdir -p Godot/Audio
+          cp -a Assets/Audio/. Godot/Audio/
+          test -s "Godot/Audio/BikeSounds/BikeOnRoad.mp3"
+          test -s "Godot/Audio/AmbientSound/LikeTheSky(CanyonLevel).mp3"
+      - name: Download CC0 PBR surface textures
+        run: |
+          set -euo pipefail
+          mkdir -p Godot/Textures
+          curl -L --fail --retry 3 -o Godot/Textures/gravel_road_diff_2k.jpg https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/gravel_road/gravel_road_diff_2k.jpg
+          curl -L --fail --retry 3 -o Godot/Textures/gravel_road_nor_gl_2k.jpg https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/gravel_road/gravel_road_nor_gl_2k.jpg
+          curl -L --fail --retry 3 -o Godot/Textures/gravel_road_rough_2k.png https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/gravel_road/gravel_road_rough_2k.png
+          curl -L --fail --retry 3 -o Godot/Textures/gravel_road_ao_2k.jpg https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/gravel_road/gravel_road_ao_2k.jpg
+          curl -L --fail --retry 3 -o Godot/Textures/forest_ground_04_diff_2k.jpg https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/forest_ground_04/forest_ground_04_diff_2k.jpg
+          curl -L --fail --retry 3 -o Godot/Textures/forest_ground_04_nor_gl_2k.jpg https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/forest_ground_04/forest_ground_04_nor_gl_2k.jpg
+          curl -L --fail --retry 3 -o Godot/Textures/forest_ground_04_rough_2k.png https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/forest_ground_04/forest_ground_04_rough_2k.png
+          curl -L --fail --retry 3 -o Godot/Textures/forest_ground_04_ao_2k.jpg https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/forest_ground_04/forest_ground_04_ao_2k.jpg
+          test -s Godot/Textures/gravel_road_diff_2k.jpg
+          test -s Godot/Textures/forest_ground_04_diff_2k.jpg
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+      - name: Install Android SDK packages
+        run: |
+          set -euo pipefail
+          set +o pipefail
+          yes | sdkmanager --licenses
+          set -o pipefail
+          sdkmanager --install "platform-tools" "build-tools;34.0.0" "platforms;android-34" "cmdline-tools;latest" "cmake;3.10.2.4988404" "ndk;23.2.8568313"
+      - name: Download Godot editor and export templates
+        run: |
+          set -euo pipefail
+          curl -L --fail --retry 3 -o godot.zip https://github.com/godotengine/godot/releases/download/4.4.1-stable/Godot_v4.4.1-stable_linux.x86_64.zip
+          unzip godot.zip -d godot-bin
+          chmod +x godot-bin/Godot_v4.4.1-stable_linux.x86_64
+          mkdir -p ~/.local/share/godot/export_templates/4.4.1.stable
+          curl -L --fail --retry 3 -o templates.tpz https://github.com/godotengine/godot/releases/download/4.4.1-stable/Godot_v4.4.1-stable_export_templates.tpz
+          unzip -o templates.tpz -d templates
+          cp -a templates/templates/. ~/.local/share/godot/export_templates/4.4.1.stable/
+          echo "ANDROID_HOME=$ANDROID_HOME" >> "$GITHUB_ENV"
+          echo "JAVA_HOME=$JAVA_HOME" >> "$GITHUB_ENV"
+      - name: Configure Godot Android export paths
+        run: |
+          set -euo pipefail
+          mkdir -p ~/.config/godot
+          cat > ~/.config/godot/editor_settings-4.4.tres <<EOF
+          [gd_resource type="EditorSettings" format=3]
+          [resource]
+          export/android/android_sdk_path = "$ANDROID_HOME"
+          export/android/java_sdk_path = "$JAVA_HOME"
+          EOF
+          test -d "$ANDROID_HOME/platform-tools"
+          test -x "$JAVA_HOME/bin/java"
+          test -s ~/.config/godot/editor_settings-4.4.tres
+      - name: Generate Android debug keystore
+        run: |
+          set -euo pipefail
+          keytool -genkeypair -v \
+            -keystore "$RUNNER_TEMP/android-debug.keystore" \
+            -storepass android \
+            -alias androiddebugkey \
+            -keypass android \
+            -keyalg RSA -keysize 2048 -validity 10000 \
+            -dname "CN=Android Debug,O=Android,C=US"
+          {
+            echo "GODOT_ANDROID_KEYSTORE_DEBUG_PATH=$RUNNER_TEMP/android-debug.keystore"
+            echo "GODOT_ANDROID_KEYSTORE_DEBUG_USER=androiddebugkey"
+            echo "GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD=android"
+          } >> "$GITHUB_ENV"
+          test -s "$RUNNER_TEMP/android-debug.keystore"
+      - name: Export Android APK
+        run: |
+          set -euo pipefail
+          mkdir -p Build
+          ./godot-bin/Godot_v4.4.1-stable_linux.x86_64 --headless --verbose --path Godot --export-debug Android ../Build/GravityDefied3D.apk
+          test -s Build/GravityDefied3D.apk
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: GravityDefied3D-Android-APK
+          path: Build/GravityDefied3D.apk
+          if-no-files-found: error
+          retention-days: 14
